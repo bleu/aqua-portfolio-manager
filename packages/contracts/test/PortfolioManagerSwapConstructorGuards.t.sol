@@ -35,6 +35,7 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
     address internal operator = address(0x7120);
     address internal revenueShareAdmin = address(0x7122);
     address internal revenueShareTreasury = address(0xDA2);
+    address internal protocolAdmin = address(0x7123);
 
     function _deploy(
         address aqua_,
@@ -46,7 +47,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
         address operatorTreasury_,
         address operator_,
         address revenueShareAdmin_,
-        address revenueShareTreasury_
+        address revenueShareTreasury_,
+        address protocolAdmin_
     ) internal returns (PortfolioManagerRouter) {
         return new PortfolioManagerRouter(
             aqua_,
@@ -65,7 +67,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             166_666_667,
             revenueShareAdmin_,
             revenueShareTreasury_,
-            16_666_667
+            16_666_667,
+            protocolAdmin_
         );
     }
 
@@ -80,7 +83,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             operatorTreasury,
             operator,
             revenueShareAdmin,
-            revenueShareTreasury
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -96,7 +100,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             operatorTreasury,
             operator,
             revenueShareAdmin,
-            revenueShareTreasury
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -112,7 +117,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             operatorTreasury,
             operator,
             revenueShareAdmin,
-            revenueShareTreasury
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -128,7 +134,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             operatorTreasury,
             operator,
             revenueShareAdmin,
-            revenueShareTreasury
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -144,7 +151,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             operatorTreasury,
             operator,
             revenueShareAdmin,
-            revenueShareTreasury
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -160,7 +168,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             operatorTreasury,
             operator,
             revenueShareAdmin,
-            revenueShareTreasury
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -176,7 +185,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             operatorTreasury,
             operator,
             revenueShareAdmin,
-            revenueShareTreasury
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -192,7 +202,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             address(0),
             operator,
             revenueShareAdmin,
-            revenueShareTreasury
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -208,7 +219,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             operatorTreasury,
             address(0),
             revenueShareAdmin,
-            revenueShareTreasury
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -224,7 +236,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             operatorTreasury,
             operator,
             address(0),
-            revenueShareTreasury
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -240,6 +253,24 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             operatorTreasury,
             operator,
             revenueShareAdmin,
+            address(0),
+            protocolAdmin
+        );
+    }
+
+    function test_RevertsOnZeroAddressProtocolAdmin() public {
+        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapZeroAddressDependency.selector);
+        _deploy(
+            aqua,
+            strategyValidator,
+            sequencerUptimeFeed,
+            tokenRegistry,
+            feedRegistry,
+            protocolTreasury,
+            operatorTreasury,
+            operator,
+            revenueShareAdmin,
+            revenueShareTreasury,
             address(0)
         );
     }
@@ -267,7 +298,8 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             816_666_666,
             revenueShareAdmin,
             revenueShareTreasury,
-            16_666_667
+            16_666_667,
+            protocolAdmin
         );
     }
 }

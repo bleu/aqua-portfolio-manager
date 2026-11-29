@@ -101,6 +101,7 @@ contract PortfolioManagerSwapReentrancyGuardTest is Test {
     address internal constant OPERATOR_TEST = address(0x7120);
     address internal constant REVENUE_SHARE_ADMIN_TEST = address(0x7122);
     address internal constant REVENUE_SHARE_TREASURY_TEST = address(0xDA2);
+    address internal constant PROTOCOL_ADMIN_TEST = address(0x7123);
     uint32 internal constant REVENUE_SHARE_RATE_BPS_TEST = 16_666_667;
     uint32 internal constant FEE_RATE_BPS = 166_666_667;
 
@@ -146,7 +147,8 @@ contract PortfolioManagerSwapReentrancyGuardTest is Test {
             FEE_RATE_BPS,
             REVENUE_SHARE_ADMIN_TEST,
             REVENUE_SHARE_TREASURY_TEST,
-            REVENUE_SHARE_RATE_BPS_TEST
+            REVENUE_SHARE_RATE_BPS_TEST,
+            PROTOCOL_ADMIN_TEST
         );
 
         maliciousToken = new ReentrantBalanceToken(router);

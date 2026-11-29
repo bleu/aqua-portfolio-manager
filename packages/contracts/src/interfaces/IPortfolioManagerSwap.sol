@@ -21,6 +21,8 @@ interface IPortfolioManagerSwap {
     /// @dev A zero-address critical dependency would brick swaps (or fail with an
     ///      unrelated, unclear revert) and, being immutable, can never be corrected post-deploy.
     error PortfolioManagerSwapZeroAddressDependency();
+    /// @dev Only PROTOCOL_ADMIN may update the DAO's own fee rate or treasury.
+    error PortfolioManagerSwapOnlyProtocolAdmin();
     /// @dev Only OPERATOR may update Bleu/Trim's own fee rate or treasury.
     error PortfolioManagerSwapOnlyOperator();
     /// @dev Only REVENUE_SHARE_ADMIN may update 1inch's revenue-share rate or treasury.
@@ -29,10 +31,12 @@ interface IPortfolioManagerSwap {
     ///      with the other two rates.
     error PortfolioManagerSwapFeeRateTooHigh(uint32 rateBps);
     /// @dev Sum of all three rates must stay below feeBps's PM_BPS budget, else exact-out
-    ///      underflows netBps. uint256, not uint32 like the individual rates -- PROTOCOL_FEE_RATE_BPS
-    ///      has no bound of its own, only this combined one, so the sum can exceed uint32's range.
+    ///      underflows netBps -- each rate alone can pass PortfolioManagerSwapFeeRateTooHigh's
+    ///      own check and still combine past PM_BPS with the other two.
     error PortfolioManagerSwapCombinedFeeRateTooHigh(uint256 combinedBps);
 
+    event ProtocolTreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
+    event ProtocolFeeRateUpdated(uint32 oldRateBps, uint32 newRateBps);
     event OperatorTreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
     event OperatorFeeRateUpdated(uint32 oldRateBps, uint32 newRateBps);
     event RevenueShareTreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);

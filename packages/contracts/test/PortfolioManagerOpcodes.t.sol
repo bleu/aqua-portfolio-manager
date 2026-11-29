@@ -49,6 +49,7 @@ contract PortfolioManagerOpcodesTest is Test {
     uint32 internal constant REVENUE_SHARE_RATE_BPS = 16_666_667;
     address internal constant REVENUE_SHARE_ADMIN_TEST = address(0x7122);
     address internal constant REVENUE_SHARE_TREASURY_TEST = address(0xDA2);
+    address internal constant PROTOCOL_ADMIN_TEST = address(0x7123);
 
     Aqua internal aqua;
     PortfolioManagerRouter internal router;
@@ -94,7 +95,8 @@ contract PortfolioManagerOpcodesTest is Test {
             FEE_RATE_BPS,
             REVENUE_SHARE_ADMIN_TEST,
             REVENUE_SHARE_TREASURY_TEST,
-            REVENUE_SHARE_RATE_BPS
+            REVENUE_SHARE_RATE_BPS,
+            PROTOCOL_ADMIN_TEST
         );
 
         tokenA = new TokenMock("Token A", "TKA");
@@ -291,7 +293,7 @@ contract PortfolioManagerOpcodesTest is Test {
         uint256 expectedBleuAmount = expectedDaoAmount;
         uint256 expectedRevenueShareAmount =
             SWAP_AMOUNT * PortfolioManagerFee.shareBps(HIGH_TIER_FEE_BPS, REVENUE_SHARE_RATE_BPS) / FEE_BPS_SCALE;
-        uint256 protocolAmount = tokenA.balanceOf(router.PROTOCOL_TREASURY());
+        uint256 protocolAmount = tokenA.balanceOf(router.protocolTreasury());
         uint256 bleuAmount = tokenA.balanceOf(router.operatorTreasury());
         uint256 revenueShareAmount = tokenA.balanceOf(router.revenueShareTreasury());
 
@@ -326,7 +328,7 @@ contract PortfolioManagerOpcodesTest is Test {
         vm.recordLogs();
         (uint256 amountIn,) = _swapExactIn(order, SWAP_AMOUNT);
         assertEq(amountIn, SWAP_AMOUNT, "swap still completes even though all three fee pulls were skipped");
-        assertEq(tokenA.balanceOf(router.PROTOCOL_TREASURY()), 0, "DAO gets nothing");
+        assertEq(tokenA.balanceOf(router.protocolTreasury()), 0, "DAO gets nothing");
         assertEq(tokenA.balanceOf(router.operatorTreasury()), 0, "Bleu gets nothing");
         assertEq(tokenA.balanceOf(router.revenueShareTreasury()), 0, "1inch's revenue share gets nothing");
 
@@ -340,7 +342,7 @@ contract PortfolioManagerOpcodesTest is Test {
                     abi.decode(logs[i].data, (bytes32, address, address, uint256));
                 token;
                 assertGt(skippedAmount, 0);
-                if (to == router.PROTOCOL_TREASURY()) {
+                if (to == router.protocolTreasury()) {
                     protocolSkipped++;
                 } else if (to == router.operatorTreasury()) {
                     bleuSkipped++;
@@ -362,7 +364,7 @@ contract PortfolioManagerOpcodesTest is Test {
 
         (uint256 expectedDaoAmount, uint256 expectedBleuAmount, uint256 expectedRevenueShareAmount) =
             _expectedExactOutFees(HIGH_TIER_FEE_BPS, SWAP_AMOUNT);
-        uint256 protocolAmount = tokenA.balanceOf(router.PROTOCOL_TREASURY());
+        uint256 protocolAmount = tokenA.balanceOf(router.protocolTreasury());
         uint256 bleuAmount = tokenA.balanceOf(router.operatorTreasury());
         uint256 revenueShareAmount = tokenA.balanceOf(router.revenueShareTreasury());
 
@@ -493,7 +495,7 @@ contract PortfolioManagerOpcodesTest is Test {
         vm.recordLogs();
         (, uint256 amountOut) = _swapExactOut(order, SWAP_AMOUNT);
         assertEq(amountOut, SWAP_AMOUNT, "swap still completes even though all three fee pulls were skipped");
-        assertEq(tokenA.balanceOf(router.PROTOCOL_TREASURY()), 0, "DAO gets nothing");
+        assertEq(tokenA.balanceOf(router.protocolTreasury()), 0, "DAO gets nothing");
         assertEq(tokenA.balanceOf(router.operatorTreasury()), 0, "Bleu gets nothing");
         assertEq(tokenA.balanceOf(router.revenueShareTreasury()), 0, "1inch's revenue share gets nothing");
 
@@ -637,7 +639,7 @@ contract PortfolioManagerOpcodesTest is Test {
         uint256 expectedRevenueShareAmount =
             SWAP_AMOUNT * PortfolioManagerFee.shareBps(LOW_TIER_FEE_BPS, REVENUE_SHARE_RATE_BPS) / FEE_BPS_SCALE;
         assertEq(
-            tokenA.balanceOf(router.PROTOCOL_TREASURY()),
+            tokenA.balanceOf(router.protocolTreasury()),
             expectedDaoAmount,
             "the DAO still gets its cut even though this order's program bytes were hand-packed, never built by PortfolioManagerProgramBuilder"
         );

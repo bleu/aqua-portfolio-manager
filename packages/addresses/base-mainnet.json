@@ -8,11 +8,13 @@
   "operatorTreasury": "0x5958599c16f6138f2B0fb65040ddEb639FCA5B9A",
   "operator": "0x5958599c16f6138f2B0fb65040ddEb639FCA5B9A",
   "protocolFeeRateBps": 166666667,
-  "operatorFeeRateBps": 166666667,
+  "operatorFeeRateBps": 0,
   "$revenueShareAdminComment": "Not a real address yet -- the zero address here is deliberate, so a deploy attempt reverts on PortfolioManagerSwapZeroAddressDependency instead of silently using a wrong wallet. Fill in 1inch's real admin wallet for this role before deploying.",
   "revenueShareAdmin": "0x0000000000000000000000000000000000000000",
   "revenueShareTreasury": "0x7951c7ef839e26F63DA87a42C9a87986507f1c07",
   "revenueShareRateBps": 16666667,
+  "$protocolAdminComment": "Same placeholder reasoning as revenueShareAdmin above -- zero address on purpose until 1inch's real admin wallet for the protocol fee is confirmed.",
+  "protocolAdmin": "0x0000000000000000000000000000000000000000",
   "tokens": {
     "WETH": {
       "address": "0x4200000000000000000000000000000000000006",

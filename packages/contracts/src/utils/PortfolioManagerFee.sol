@@ -8,10 +8,9 @@ import {FixedPointMath} from "./FixedPointMath.sol";
 /// @title PortfolioManagerFee
 /// @notice Pure math for applying a PM_BPS-scaled rate to the LP fee. Rates and recipients
 ///         themselves are not compiled into this library -- they're constructor-set state on
-///         `PortfolioManagerSwap` (the DAO's rate and treasury immutable; 1inch's revenue-share
-///         rate/treasury and Bleu/Trim's rate/treasury each mutable by their own admin), since
-///         all three can differ per deployment and change independently over the deployment's
-///         life.
+///         `PortfolioManagerSwap`, each rate/treasury pair mutable only by its own admin (the
+///         DAO's, 1inch's revenue share's, and Bleu/Trim's), since all three can differ per
+///         deployment and change independently over the deployment's life.
 library PortfolioManagerFee {
     uint256 private constant PM_BPS = 1e9;
 

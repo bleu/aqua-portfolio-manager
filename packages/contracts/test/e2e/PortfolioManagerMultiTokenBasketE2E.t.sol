@@ -43,6 +43,7 @@ contract PortfolioManagerMultiTokenBasketE2ETest is AquaE2EBase {
     address internal constant OPERATOR_TEST = address(0x7120);
     address internal constant REVENUE_SHARE_ADMIN_TEST = address(0x7122);
     address internal constant REVENUE_SHARE_TREASURY_TEST = address(0xDA2);
+    address internal constant PROTOCOL_ADMIN_TEST = address(0x7123);
     uint32 internal constant REVENUE_SHARE_RATE_BPS_TEST = 16_666_667;
     /// @dev WBTC on Base — https://basescan.org/token/0x1cea84203673764244e05693e42e6ace62be9ba5
     address internal constant WBTC_BASE = 0x1ceA84203673764244E05693e42E6Ace62bE9BA5;
@@ -127,7 +128,8 @@ contract PortfolioManagerMultiTokenBasketE2ETest is AquaE2EBase {
             FEE_RATE_BPS,
             REVENUE_SHARE_ADMIN_TEST,
             REVENUE_SHARE_TREASURY_TEST,
-            REVENUE_SHARE_RATE_BPS_TEST
+            REVENUE_SHARE_RATE_BPS_TEST,
+            PROTOCOL_ADMIN_TEST
         );
         multiSendCallOnly = new MultiSendCallOnly();
         multiTokenSafe = _newSafe(2); // distinct salt nonce from the other E2E fixtures' Safes

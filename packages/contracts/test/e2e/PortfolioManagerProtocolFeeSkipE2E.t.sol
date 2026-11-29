@@ -21,7 +21,7 @@ contract PortfolioManagerProtocolFeeSkipE2ETest is PortfolioManagerE2EBase {
         // Fund the wallet but give none of the three fee pulls any tokenA ledger authorization.
         _fundAndShip(order, 0);
 
-        uint256 protocolBalanceBefore = pmTokenA.balanceOf(router.PROTOCOL_TREASURY());
+        uint256 protocolBalanceBefore = pmTokenA.balanceOf(router.protocolTreasury());
         uint256 bleuBalanceBefore = pmTokenA.balanceOf(router.operatorTreasury());
         uint256 revenueShareBalanceBefore = pmTokenA.balanceOf(router.revenueShareTreasury());
 
@@ -30,7 +30,7 @@ contract PortfolioManagerProtocolFeeSkipE2ETest is PortfolioManagerE2EBase {
         assertEq(amountIn, TRADE_AMOUNT, "swap still completes even though all three fee pulls were skipped");
 
         assertEq(
-            pmTokenA.balanceOf(router.PROTOCOL_TREASURY()),
+            pmTokenA.balanceOf(router.protocolTreasury()),
             protocolBalanceBefore,
             "DAO Treasury balance must be unchanged when its pull is skipped"
         );
@@ -55,7 +55,7 @@ contract PortfolioManagerProtocolFeeSkipE2ETest is PortfolioManagerE2EBase {
                     abi.decode(logs[i].data, (bytes32, address, address, uint256));
                 assertEq(token, address(pmTokenA));
                 assertGt(skippedAmount, 0);
-                if (to == router.PROTOCOL_TREASURY()) {
+                if (to == router.protocolTreasury()) {
                     protocolSkipped++;
                 } else if (to == router.operatorTreasury()) {
                     bleuSkipped++;

@@ -33,7 +33,8 @@ abstract contract PortfolioManagerOpcodes is PortfolioManagerSwap, Controls {
         uint32 operatorFeeRateBps,
         address revenueShareAdmin,
         address revenueShareTreasury,
-        uint32 revenueShareRateBps
+        uint32 revenueShareRateBps,
+        address protocolAdmin
     )
         PortfolioManagerSwap(
             aqua,
@@ -48,7 +49,8 @@ abstract contract PortfolioManagerOpcodes is PortfolioManagerSwap, Controls {
             operatorFeeRateBps,
             revenueShareAdmin,
             revenueShareTreasury,
-            revenueShareRateBps
+            revenueShareRateBps,
+            protocolAdmin
         )
     {}
 

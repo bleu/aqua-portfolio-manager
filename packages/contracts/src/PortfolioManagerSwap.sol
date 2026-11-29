@@ -40,29 +40,28 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     PortfolioManagerTokenRegistry private immutable TOKEN_REGISTRY;
     PortfolioManagerFeedRegistry private immutable FEED_REGISTRY;
 
-    /// @notice 1inch DAO's treasury for this deployment. Set at construction, not compiled in --
-    ///         can differ per chain, and a key rotation needs a new Router either way. Only
-    ///         1inch's governance can change this today, by deploying a new Router -- there is no
-    ///         setter, matching Kene's ask that 1inch's own fee stay outside Bleu's control.
-    address public immutable PROTOCOL_TREASURY;
-    /// @notice DAO's share of the LP fee, PM_BPS-scaled (1e9 = 100%). Same reasoning as PROTOCOL_TREASURY.
-    uint32 public immutable PROTOCOL_FEE_RATE_BPS;
+    /// @notice The only address that may call `setProtocolTreasury`/`setProtocolFeeRateBps`
+    ///         below. Set at construction; 1inch's own operational key for the DAO fee.
+    address public immutable PROTOCOL_ADMIN;
+    /// @notice 1inch DAO's treasury for this deployment. Mutable by PROTOCOL_ADMIN.
+    address public protocolTreasury;
+    /// @notice DAO's share of the LP fee, PM_BPS-scaled (1e9 = 100%). Mutable by PROTOCOL_ADMIN.
+    uint32 public protocolFeeRateBps;
 
     /// @notice The only address that may call `setOperatorTreasury`/`setOperatorFeeRateBps` below.
     ///         Set at construction; Bleu/Trim's own operational key.
     address public immutable OPERATOR;
-    /// @notice Bleu/Trim's own treasury for this deployment. Mutable by OPERATOR, unlike
-    ///         PROTOCOL_TREASURY -- this is Bleu's own fee, independent of 1inch's.
+    /// @notice Bleu/Trim's own treasury for this deployment. Mutable by OPERATOR, independent of
+    ///         the other two fees.
     address public operatorTreasury;
-    /// @notice Bleu/Trim's own share of the LP fee, PM_BPS-scaled. Mutable by OPERATOR, unlike
-    ///         PROTOCOL_FEE_RATE_BPS.
+    /// @notice Bleu/Trim's own share of the LP fee, PM_BPS-scaled. Mutable by OPERATOR.
     uint32 public operatorFeeRateBps;
 
     /// @notice The only address that may call `setRevenueShareTreasury`/`setRevenueShareRateBps`
-    ///         below. Set at construction; 1inch's own operational key, unlike the DAO fee's.
+    ///         below. Set at construction; 1inch's own operational key for this cut.
     address public immutable REVENUE_SHARE_ADMIN;
     /// @notice 1inch's revenue-share treasury. Mutable by REVENUE_SHARE_ADMIN, tracked separately
-    ///         from PROTOCOL_TREASURY even though both currently pay the same address.
+    ///         from protocolTreasury even though both currently pay the same address.
     address public revenueShareTreasury;
     /// @notice 1inch's revenue-share rate, PM_BPS-scaled, on top of -- not instead of -- the
     ///         protocol fee. Mutable by REVENUE_SHARE_ADMIN.
@@ -74,46 +73,75 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         address sequencerUptimeFeed,
         address tokenRegistry,
         address feedRegistry,
-        address protocolTreasury,
+        address protocolTreasury_,
         address operatorTreasury_,
         address operator,
-        uint32 protocolFeeRateBps,
+        uint32 protocolFeeRateBps_,
         uint32 operatorFeeRateBps_,
         address revenueShareAdmin,
         address revenueShareTreasury_,
-        uint32 revenueShareRateBps_
+        uint32 revenueShareRateBps_,
+        address protocolAdmin
     ) Fee(aqua) {
         require(
             aqua != address(0) && strategyValidator != address(0) && sequencerUptimeFeed != address(0)
-                && tokenRegistry != address(0) && feedRegistry != address(0) && protocolTreasury != address(0)
+                && tokenRegistry != address(0) && feedRegistry != address(0) && protocolTreasury_ != address(0)
                 && operatorTreasury_ != address(0) && operator != address(0) && revenueShareAdmin != address(0)
-                && revenueShareTreasury_ != address(0),
+                && revenueShareTreasury_ != address(0) && protocolAdmin != address(0),
             PortfolioManagerSwapZeroAddressDependency()
         );
         STRATEGY_VALIDATOR = IPortfolioManagerStrategyValidator(strategyValidator);
         SEQUENCER_UPTIME_FEED = AggregatorV3Interface(sequencerUptimeFeed);
         TOKEN_REGISTRY = PortfolioManagerTokenRegistry(tokenRegistry);
         FEED_REGISTRY = PortfolioManagerFeedRegistry(feedRegistry);
-        PROTOCOL_TREASURY = protocolTreasury;
-        PROTOCOL_FEE_RATE_BPS = protocolFeeRateBps;
+        PROTOCOL_ADMIN = protocolAdmin;
+        protocolTreasury = protocolTreasury_;
+        protocolFeeRateBps = protocolFeeRateBps_;
         OPERATOR = operator;
         operatorTreasury = operatorTreasury_;
         operatorFeeRateBps = operatorFeeRateBps_;
         REVENUE_SHARE_ADMIN = revenueShareAdmin;
         revenueShareTreasury = revenueShareTreasury_;
         revenueShareRateBps = revenueShareRateBps_;
-        _requireCombinedFeeRateBelowCap(operatorFeeRateBps_, revenueShareRateBps_);
+        _requireCombinedFeeRateBelowCap(protocolFeeRateBps_, operatorFeeRateBps_, revenueShareRateBps_);
     }
 
     /// @dev Shared cap: the three rates must stay below feeBps's PM_BPS budget, or exact-out
-    ///      underflows netBps. Called from the constructor and both mutable-rate setters.
-    function _requireCombinedFeeRateBelowCap(uint32 operatorFeeRateBps_, uint32 revenueShareRateBps_) private view {
-        uint256 combinedBps = uint256(PROTOCOL_FEE_RATE_BPS) + operatorFeeRateBps_ + revenueShareRateBps_;
+    ///      underflows netBps. Called from the constructor and every mutable-rate setter.
+    function _requireCombinedFeeRateBelowCap(
+        uint32 protocolFeeRateBps_,
+        uint32 operatorFeeRateBps_,
+        uint32 revenueShareRateBps_
+    ) private pure {
+        uint256 combinedBps =
+            uint256(protocolFeeRateBps_) + operatorFeeRateBps_ + revenueShareRateBps_;
         require(combinedBps < PortfolioManagerArgsCodec.PM_BPS, PortfolioManagerSwapCombinedFeeRateTooHigh(combinedBps));
     }
 
+    /// @notice Lets PROTOCOL_ADMIN redirect the DAO's fee to a new treasury, without a new
+    ///         Router deployment.
+    function setProtocolTreasury(address newProtocolTreasury) external {
+        require(msg.sender == PROTOCOL_ADMIN, PortfolioManagerSwapOnlyProtocolAdmin());
+        require(newProtocolTreasury != address(0), PortfolioManagerSwapZeroAddressDependency());
+        emit ProtocolTreasuryUpdated(protocolTreasury, newProtocolTreasury);
+        protocolTreasury = newProtocolTreasury;
+    }
+
+    /// @notice Lets PROTOCOL_ADMIN change the DAO's own fee rate, without a new Router deployment.
+    /// @dev Same two bounds as the other two rate setters: below 100% alone, and below feeBps's budget combined.
+    function setProtocolFeeRateBps(uint32 newProtocolFeeRateBps) external {
+        require(msg.sender == PROTOCOL_ADMIN, PortfolioManagerSwapOnlyProtocolAdmin());
+        require(
+            newProtocolFeeRateBps < PortfolioManagerArgsCodec.PM_BPS,
+            PortfolioManagerSwapFeeRateTooHigh(newProtocolFeeRateBps)
+        );
+        _requireCombinedFeeRateBelowCap(newProtocolFeeRateBps, operatorFeeRateBps, revenueShareRateBps);
+        emit ProtocolFeeRateUpdated(protocolFeeRateBps, newProtocolFeeRateBps);
+        protocolFeeRateBps = newProtocolFeeRateBps;
+    }
+
     /// @notice Lets OPERATOR redirect Bleu/Trim's own fee to a new treasury, without a new
-    ///         Router deployment. Does not affect PROTOCOL_TREASURY.
+    ///         Router deployment. Does not affect the other two fees.
     function setOperatorTreasury(address newOperatorTreasury) external {
         require(msg.sender == OPERATOR, PortfolioManagerSwapOnlyOperator());
         require(newOperatorTreasury != address(0), PortfolioManagerSwapZeroAddressDependency());
@@ -122,7 +150,6 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     }
 
     /// @notice Lets OPERATOR change Bleu/Trim's own fee rate, without a new Router deployment.
-    ///         Does not affect PROTOCOL_FEE_RATE_BPS.
     /// @dev Bounded below 100% as a sanity check against a fat-fingered rate, and bounded again,
     ///      combined with the other two rates, against reaching feeBps's own 100% budget.
     function setOperatorFeeRateBps(uint32 newOperatorFeeRateBps) external {
@@ -131,13 +158,13 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
             newOperatorFeeRateBps < PortfolioManagerArgsCodec.PM_BPS,
             PortfolioManagerSwapFeeRateTooHigh(newOperatorFeeRateBps)
         );
-        _requireCombinedFeeRateBelowCap(newOperatorFeeRateBps, revenueShareRateBps);
+        _requireCombinedFeeRateBelowCap(protocolFeeRateBps, newOperatorFeeRateBps, revenueShareRateBps);
         emit OperatorFeeRateUpdated(operatorFeeRateBps, newOperatorFeeRateBps);
         operatorFeeRateBps = newOperatorFeeRateBps;
     }
 
     /// @notice Lets REVENUE_SHARE_ADMIN redirect 1inch's revenue-share cut to a new treasury,
-    ///         without a new Router deployment. Does not affect PROTOCOL_TREASURY.
+    ///         without a new Router deployment. Does not affect the other two fees.
     function setRevenueShareTreasury(address newRevenueShareTreasury) external {
         require(msg.sender == REVENUE_SHARE_ADMIN, PortfolioManagerSwapOnlyRevenueShareAdmin());
         require(newRevenueShareTreasury != address(0), PortfolioManagerSwapZeroAddressDependency());
@@ -146,8 +173,7 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     }
 
     /// @notice Lets REVENUE_SHARE_ADMIN change 1inch's own revenue-share rate, without a new
-    ///         Router deployment -- 1inch asked to keep this one adjustable by their own wallet,
-    ///         unlike PROTOCOL_FEE_RATE_BPS. Does not affect PROTOCOL_FEE_RATE_BPS.
+    ///         Router deployment.
     /// @dev Same two bounds as setOperatorFeeRateBps: below 100% alone, and below feeBps's budget combined.
     function setRevenueShareRateBps(uint32 newRevenueShareRateBps) external {
         require(msg.sender == REVENUE_SHARE_ADMIN, PortfolioManagerSwapOnlyRevenueShareAdmin());
@@ -155,7 +181,7 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
             newRevenueShareRateBps < PortfolioManagerArgsCodec.PM_BPS,
             PortfolioManagerSwapFeeRateTooHigh(newRevenueShareRateBps)
         );
-        _requireCombinedFeeRateBelowCap(operatorFeeRateBps, newRevenueShareRateBps);
+        _requireCombinedFeeRateBelowCap(protocolFeeRateBps, operatorFeeRateBps, newRevenueShareRateBps);
         emit RevenueShareRateUpdated(revenueShareRateBps, newRevenueShareRateBps);
         revenueShareRateBps = newRevenueShareRateBps;
     }
@@ -236,11 +262,11 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         if (!ctx.vm.isStaticContext) {
             if (protocolAmount != 0) {
                 try _AQUA.pull(
-                    ctx.query.maker, ctx.query.orderHash, ctx.query.tokenIn, protocolAmount, PROTOCOL_TREASURY
+                    ctx.query.maker, ctx.query.orderHash, ctx.query.tokenIn, protocolAmount, protocolTreasury
                 ) {
                     ctx.swap.amountNetPulled += protocolAmount;
                 } catch {
-                    emit ProtocolFeeSkipped(ctx.query.orderHash, ctx.query.tokenIn, PROTOCOL_TREASURY, protocolAmount);
+                    emit ProtocolFeeSkipped(ctx.query.orderHash, ctx.query.tokenIn, protocolTreasury, protocolAmount);
                 }
             }
 
@@ -332,7 +358,7 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         uint256 tokenOutUnit = FixedPointMath.scaleDown(1, 0, tokenOutDecimals);
 
         // Price after all three cuts; the caller keeps the full input for SwapVM settlement.
-        uint32 protocolBps = PortfolioManagerFee.shareBps(feeBps, PROTOCOL_FEE_RATE_BPS);
+        uint32 protocolBps = PortfolioManagerFee.shareBps(feeBps, protocolFeeRateBps);
         uint32 operatorBps = PortfolioManagerFee.shareBps(feeBps, operatorFeeRateBps);
         uint32 revenueShareBps = PortfolioManagerFee.shareBps(feeBps, revenueShareRateBps);
         protocolAmount = FixedPointMath.mulDivDown(fullAmountIn, protocolBps, FEE_BPS);
@@ -377,7 +403,7 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
             _requireWithinDeviationStep(quote, curveAmountInValueWad, curveAmountOutValueWad, maxDeviationBps);
         }
         uint256 cleanAmountIn = FixedPointMath.mulDivUp(curveAmountInValueWad, tokenInUnit, tokenInPriceWad);
-        uint32 protocolBps = PortfolioManagerFee.shareBps(feeBps, PROTOCOL_FEE_RATE_BPS);
+        uint32 protocolBps = PortfolioManagerFee.shareBps(feeBps, protocolFeeRateBps);
         uint32 operatorBps = PortfolioManagerFee.shareBps(feeBps, operatorFeeRateBps);
         uint32 revenueShareBps = PortfolioManagerFee.shareBps(feeBps, revenueShareRateBps);
         uint256 netBps = FEE_BPS - protocolBps - operatorBps - revenueShareBps;

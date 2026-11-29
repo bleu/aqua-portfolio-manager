@@ -46,6 +46,7 @@ contract Deploy is Script {
         address revenueShareAdmin = vm.parseJsonAddress(addresses, ".revenueShareAdmin");
         address revenueShareTreasury = vm.parseJsonAddress(addresses, ".revenueShareTreasury");
         uint32 revenueShareRateBps = uint32(vm.parseJsonUint(addresses, ".revenueShareRateBps"));
+        address protocolAdmin = vm.parseJsonAddress(addresses, ".protocolAdmin");
 
         // Every verified Chainlink push feed on Base, read separately from base-mainnet.json --
         // see base-mainnet-feeds.json's own top comment for why these two files stay apart.
@@ -91,7 +92,8 @@ contract Deploy is Script {
             operatorFeeRateBps,
             revenueShareAdmin,
             revenueShareTreasury,
-            revenueShareRateBps
+            revenueShareRateBps,
+            protocolAdmin
         );
 
         vm.stopBroadcast();

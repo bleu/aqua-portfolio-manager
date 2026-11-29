@@ -31,6 +31,7 @@ contract RedeployValidatorAndRouter is Script {
         address revenueShareAdmin = vm.parseJsonAddress(addresses, ".revenueShareAdmin");
         address revenueShareTreasury = vm.parseJsonAddress(addresses, ".revenueShareTreasury");
         uint32 revenueShareRateBps = uint32(vm.parseJsonUint(addresses, ".revenueShareRateBps"));
+        address protocolAdmin = vm.parseJsonAddress(addresses, ".protocolAdmin");
 
         // The already-deployed, already-populated registries from the original Deploy.s.sol run --
         // not read from a file, since nothing in this repo persists them outside the frontend's
@@ -61,7 +62,8 @@ contract RedeployValidatorAndRouter is Script {
             operatorFeeRateBps,
             revenueShareAdmin,
             revenueShareTreasury,
-            revenueShareRateBps
+            revenueShareRateBps,
+            protocolAdmin
         );
 
         vm.stopBroadcast();

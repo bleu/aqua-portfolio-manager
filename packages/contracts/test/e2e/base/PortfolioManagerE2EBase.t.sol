@@ -49,6 +49,7 @@ abstract contract PortfolioManagerE2EBase is AquaE2EBase {
     uint32 internal constant REVENUE_SHARE_RATE_BPS = 16_666_667;
     address internal constant REVENUE_SHARE_ADMIN_TEST = address(0x7122);
     address internal constant REVENUE_SHARE_TREASURY_TEST = address(0xDA2);
+    address internal constant PROTOCOL_ADMIN_TEST = address(0x7123);
 
     /// @dev WETH predeploy address, standard across every OP-stack chain (Base included).
     address internal constant WETH_BASE = 0x4200000000000000000000000000000000000006;
@@ -96,7 +97,8 @@ abstract contract PortfolioManagerE2EBase is AquaE2EBase {
             FEE_RATE_BPS,
             REVENUE_SHARE_ADMIN_TEST,
             REVENUE_SHARE_TREASURY_TEST,
-            REVENUE_SHARE_RATE_BPS
+            REVENUE_SHARE_RATE_BPS,
+            PROTOCOL_ADMIN_TEST
         );
         multiSendCallOnly = new MultiSendCallOnly();
         pmSafe = _newSafe(1); // distinct salt nonce from BasketScopeGuardE2E's/the multi-token fixture's Safes

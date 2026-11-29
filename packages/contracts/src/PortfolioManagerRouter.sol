@@ -27,7 +27,8 @@ contract PortfolioManagerRouter is Simulator, SwapVM, PortfolioManagerOpcodes {
         uint32 operatorFeeRateBps,
         address revenueShareAdmin,
         address revenueShareTreasury,
-        uint32 revenueShareRateBps
+        uint32 revenueShareRateBps,
+        address protocolAdmin
     )
         SwapVM(aqua, weth, owner, name, version)
         PortfolioManagerOpcodes(
@@ -43,7 +44,8 @@ contract PortfolioManagerRouter is Simulator, SwapVM, PortfolioManagerOpcodes {
             operatorFeeRateBps,
             revenueShareAdmin,
             revenueShareTreasury,
-            revenueShareRateBps
+            revenueShareRateBps,
+            protocolAdmin
         )
     {}
 

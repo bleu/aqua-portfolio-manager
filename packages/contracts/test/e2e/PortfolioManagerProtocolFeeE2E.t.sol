@@ -20,7 +20,7 @@ contract PortfolioManagerProtocolFeeE2ETest is PortfolioManagerE2EBase {
         ISwapVM.Order memory order = _buildOrder(FEE_TEST_BPS);
         _fundAndShip(order, INITIAL_BALANCE);
 
-        uint256 protocolBalanceBefore = pmTokenA.balanceOf(router.PROTOCOL_TREASURY());
+        uint256 protocolBalanceBefore = pmTokenA.balanceOf(router.protocolTreasury());
         uint256 bleuBalanceBefore = pmTokenA.balanceOf(router.operatorTreasury());
         uint256 revenueShareBalanceBefore = pmTokenA.balanceOf(router.revenueShareTreasury());
 
@@ -33,7 +33,7 @@ contract PortfolioManagerProtocolFeeE2ETest is PortfolioManagerE2EBase {
         uint256 expectedRevenueShareAmount =
             TRADE_AMOUNT * PortfolioManagerFee.shareBps(FEE_TEST_BPS, REVENUE_SHARE_RATE_BPS) / FEE_BPS_SCALE;
 
-        uint256 protocolBalanceAfter = pmTokenA.balanceOf(router.PROTOCOL_TREASURY());
+        uint256 protocolBalanceAfter = pmTokenA.balanceOf(router.protocolTreasury());
         uint256 bleuBalanceAfter = pmTokenA.balanceOf(router.operatorTreasury());
         uint256 revenueShareBalanceAfter = pmTokenA.balanceOf(router.revenueShareTreasury());
 
