@@ -311,6 +311,61 @@ contract PortfolioManagerOpcodesTest is Test {
         );
     }
 
+    /// @dev Every other test in this file deploys with equal rates for protocol/operator/
+    ///      revenue-share, which can't distinguish "amount landed in the right treasury" from
+    ///      "amount landed in a treasury, same number either way" -- a swapped rate/treasury
+    ///      pairing in the contract would still pass those. Deploys its own router with three
+    ///      distinct rates specifically to rule that out.
+    function test_EachFeeRecipientReceivesItsOwnDistinctAmountNotASwappedOne() public {
+        uint32 distinctProtocolBps = 100_000_000;
+        uint32 distinctOperatorBps = 200_000_000;
+        uint32 distinctRevenueShareBps = 50_000_000;
+        MockAggregatorV3 sequencerFeed = new MockAggregatorV3(0, 0, block.timestamp - 2 hours);
+
+        router = new PortfolioManagerRouter(
+            address(aqua),
+            address(0),
+            address(this),
+            "PM",
+            "1",
+            address(strategyValidator),
+            address(sequencerFeed),
+            address(tokenRegistry),
+            address(feedRegistry),
+            PROTOCOL_TREASURY_TEST,
+            OPERATOR_TREASURY_TEST,
+            OPERATOR_TEST,
+            distinctProtocolBps,
+            distinctOperatorBps,
+            REVENUE_SHARE_ADMIN_TEST,
+            REVENUE_SHARE_TREASURY_TEST,
+            distinctRevenueShareBps,
+            PROTOCOL_ADMIN_TEST
+        );
+        // MockTaker binds its router as an immutable at construction, so swapping the `router`
+        // state variable above doesn't retarget an already-built `taker` -- needs a new one too.
+        taker = new MockTaker(aqua, router, address(this));
+
+        ISwapVM.Order memory order = _buildOrder(HIGH_TIER_FEE_BPS);
+        _shipOrder(order, INITIAL_BALANCE);
+        _swapExactIn(order, SWAP_AMOUNT);
+
+        uint256 expectedProtocolAmount =
+            SWAP_AMOUNT * PortfolioManagerFee.shareBps(HIGH_TIER_FEE_BPS, distinctProtocolBps) / FEE_BPS_SCALE;
+        uint256 expectedOperatorAmount =
+            SWAP_AMOUNT * PortfolioManagerFee.shareBps(HIGH_TIER_FEE_BPS, distinctOperatorBps) / FEE_BPS_SCALE;
+        uint256 expectedRevenueShareAmount =
+            SWAP_AMOUNT * PortfolioManagerFee.shareBps(HIGH_TIER_FEE_BPS, distinctRevenueShareBps) / FEE_BPS_SCALE;
+
+        // Each expected amount is distinct from the other two, so a destination/rate transposed
+        // between any pair of recipients would fail at least one of these three assertions.
+        assertEq(tokenA.balanceOf(router.protocolTreasury()), expectedProtocolAmount, "protocol treasury amount");
+        assertEq(tokenA.balanceOf(router.operatorTreasury()), expectedOperatorAmount, "operator treasury amount");
+        assertEq(
+            tokenA.balanceOf(router.revenueShareTreasury()), expectedRevenueShareAmount, "revenue share treasury amount"
+        );
+    }
+
     /// @dev A zero LP fee used to be allowed (BLEUDEV-327: "genuinely LP-optional") and this test
     ///      checked it produced zero protocol fee. PortfolioManagerArgsCodec.MIN_FEE_BPS now
     ///      forbids feeBps = 0 entirely, so the meaningful behavior to check is the revert itself.

@@ -253,12 +253,9 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         );
 
         // Preserve swap availability when fee collection fails, matching Fee.sol (OpenZeppelin M-09, Theori #10).
-        // Quotes skip the transfer. The DAO's 1/6 protocol cut, 1inch's own 1/60 revenue-share
-        // cut, and Bleu/Trim's own 1/6 cut are computed independently of each other (not split
-        // from one combined amount) and pulled independently, so one recipient's failure never
-        // blocks the others or the swap. Pulled in this order -- protocol, then revenue share,
-        // then operator -- so a maker authorized for less than all three pays the earlier ones
-        // first; the rest get skipped, not split proportionally.
+        // Quotes skip the transfer. Each cut is pulled independently in order (protocol, revenue
+        // share, operator) so one recipient's failed pull never blocks the others or the swap; a
+        // partially-authorized maker pays the earlier recipients and the rest are skipped, not pro-rated.
         if (!ctx.vm.isStaticContext) {
             if (protocolAmount != 0) {
                 try _AQUA.pull(
