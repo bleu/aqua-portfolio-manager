@@ -1,5 +1,4 @@
 import { createPublicClient, createWalletClient, http, type Address, type Hex, type PublicClient } from "viem";
-import { base } from "viem/chains";
 import { privateKeyToAccount } from "viem/accounts";
 import { arbitrageurAbi, erc20Abi } from "./abi.js";
 import type { Config } from "./config.js";
@@ -20,12 +19,11 @@ export interface TokenState {
   decimals: number;
 }
 
-/// Live balance and decimals, not the indexer's synced copy -- the curve itself prices off
-/// `balanceOf` at quote time (PortfolioManagerSwap._groupValueWad), so a group-value computation
-/// meant to match it reads the same real-time source, not a snapshot that can lag by a sync
-/// interval. One multicall for every token a Strategy's groups reference, not one `eth_call` per
-/// token -- evaluateStrategy calls this once, up front, and every group/leg in that evaluation
-/// reads from the returned map instead of hitting the RPC again.
+// Base's Multicall3 deployment -- the same deterministic address on virtually every EVM chain.
+const MULTICALL3_ADDRESS: Address = "0xcA11bde05977b3631167028862bE2a173976CA11";
+
+/// Live balance+decimals via one multicall, matching the curve's own real-time balanceOf read
+/// (PortfolioManagerSwap._groupValueWad) instead of a lagging indexer snapshot.
 export async function fetchTokenStates(
   client: PublicClient,
   tokens: Address[],
@@ -34,11 +32,7 @@ export async function fetchTokenStates(
   if (tokens.length === 0) return new Map();
   const results = await withRateLimitRetry(() =>
     client.multicall({
-      // Explicit, not read from `client.chain` -- this client is created with no `chain` (see
-      // makeClients), since typing it with one makes its `PublicClient` type incompatible with
-      // every other function in this file that takes the bare `PublicClient` type. Base's
-      // Multicall3 is the same canonical address every chain deployed it at deterministically.
-      multicallAddress: base.contracts.multicall3.address,
+      multicallAddress: MULTICALL3_ADDRESS,
       contracts: tokens.flatMap(
         (token) =>
           [

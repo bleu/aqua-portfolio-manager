@@ -67,7 +67,8 @@ export async function readUsablePrice(
 /// single member's price is stale or missing, the same way the on-chain oracle read would fail --
 /// one bad feed makes the whole group's value (and so every leg touching it) unusable, not just
 /// that one member. `tokenStates` is evaluateStrategy's one multicall result for this Strategy --
-/// every member here is already in it (see buildLegs), so this never calls out to the RPC itself.
+/// `allTokens` there is built from the same `decoded.groups` this reads, so every member here is
+/// already in it, and this never calls out to the RPC itself.
 async function groupValueWad(
   db: Db,
   tokenStates: Map<Address, TokenState>,

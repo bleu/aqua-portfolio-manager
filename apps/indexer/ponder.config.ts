@@ -52,9 +52,10 @@ export default createConfig({
   chains: {
     base: {
       id: 8453,
-      // The paid DRPC endpoint -- a public RPC can't sustain a full-history `eth_getLogs` crawl
-      // at a reasonable pace (confirmed: the Envio free tier hit an equivalent wall from the
-      // other direction, HyperSync's own rate limit).
+      // A production full-history backfill from genesis wants a paid endpoint for crawl speed --
+      // a separate concern from log volume (see README's "Run locally" note: no contract here is
+      // high-volume enough to need one for that reason). Local testing over a short block range
+      // is fine on a free/public RPC.
       rpc: process.env.BASE_RPC_URL!,
     },
   },
