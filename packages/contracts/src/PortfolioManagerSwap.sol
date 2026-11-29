@@ -59,17 +59,13 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     uint32 public operatorFeeRateBps;
 
     /// @notice The only address that may call `setRevenueShareTreasury`/`setRevenueShareRateBps`
-    ///         below. Set at construction; 1inch's own operational key for this cut -- unlike
-    ///         PROTOCOL_TREASURY/PROTOCOL_FEE_RATE_BPS, 1inch asked for this specific cut to stay
-    ///         adjustable by their own wallet without a new Router deployment.
+    ///         below. Set at construction; 1inch's own operational key, unlike the DAO fee's.
     address public immutable REVENUE_SHARE_ADMIN;
-    /// @notice 1inch's revenue-share treasury for this deployment. Mutable by REVENUE_SHARE_ADMIN.
-    ///         A separate, independently-tracked cut from PROTOCOL_TREASURY's, even though both
-    ///         currently pay the same address.
+    /// @notice 1inch's revenue-share treasury. Mutable by REVENUE_SHARE_ADMIN, tracked separately
+    ///         from PROTOCOL_TREASURY even though both currently pay the same address.
     address public revenueShareTreasury;
-    /// @notice 1inch's revenue-share rate, PM_BPS-scaled. Mutable by REVENUE_SHARE_ADMIN, unlike
-    ///         PROTOCOL_FEE_RATE_BPS. Launches at 1/60 of the LP fee (10% of the existing 1/6
-    ///         protocol fee), on top of -- not instead of -- that protocol fee.
+    /// @notice 1inch's revenue-share rate, PM_BPS-scaled, on top of -- not instead of -- the
+    ///         protocol fee. Mutable by REVENUE_SHARE_ADMIN.
     uint32 public revenueShareRateBps;
 
     constructor(
@@ -109,11 +105,8 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         _requireCombinedFeeRateBelowCap(operatorFeeRateBps_, revenueShareRateBps_);
     }
 
-    /// @dev Three independently-mutable-or-not rates share one `feeBps` budget. Nothing upstream
-    ///      stops their sum reaching or exceeding PM_BPS (100%) on its own -- that would underflow
-    ///      `netBps` in `_priceExactOut` and revert every exact-out swap for the strategy. Checked
-    ///      here, at construction and from every setter that can move one of the two mutable
-    ///      rates, instead of only bounding each rate in isolation.
+    /// @dev Shared cap: the three rates must stay below feeBps's PM_BPS budget, or exact-out
+    ///      underflows netBps. Called from the constructor and both mutable-rate setters.
     function _requireCombinedFeeRateBelowCap(uint32 operatorFeeRateBps_, uint32 revenueShareRateBps_) private view {
         uint256 combinedBps = uint256(PROTOCOL_FEE_RATE_BPS) + operatorFeeRateBps_ + revenueShareRateBps_;
         require(combinedBps < PortfolioManagerArgsCodec.PM_BPS, PortfolioManagerSwapCombinedFeeRateTooHigh(combinedBps));
@@ -237,7 +230,9 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         // Quotes skip the transfer. The DAO's 1/6 protocol cut, 1inch's own 1/60 revenue-share
         // cut, and Bleu/Trim's own 1/6 cut are computed independently of each other (not split
         // from one combined amount) and pulled independently, so one recipient's failure never
-        // blocks the others or the swap.
+        // blocks the others or the swap. Pulled in this order -- protocol, then revenue share,
+        // then operator -- so a maker authorized for less than all three pays the earlier ones
+        // first; the rest get skipped, not split proportionally.
         if (!ctx.vm.isStaticContext) {
             if (protocolAmount != 0) {
                 try _AQUA.pull(

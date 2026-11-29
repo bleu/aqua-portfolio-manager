@@ -197,10 +197,9 @@ contract PortfolioManagerRouterTest is Test {
         router.setRevenueShareRateBps(1e9);
     }
 
-    /// @dev protocolFeeRateBps (166_666_667) + operatorFeeRateBps (166_666_667) already sum to
-    ///      333_333_334; raising operatorFeeRateBps alone to anything at or above
-    ///      666_666_667 - revenueShareRateBps (16_666_667) pushes the three-way combined total to
-    ///      or past PM_BPS (1e9), even though 650_000_000 alone is well under the single-rate cap.
+    /// @dev tooHighCombined = 1e9 - protocolFeeRateBps (166_666_667) - revenueShareRateBps
+    ///      (16_666_667) = 816_666_666 -- well under the single-rate cap alone, but pushes the
+    ///      three-way combined total to exactly PM_BPS (1e9) once added to the other two.
     function test_SetOperatorFeeRateBpsRevertsWhenCombinedWithOtherRatesReachesOneHundredPercent() public {
         PortfolioManagerRouter router = _deploy();
         uint32 tooHighCombined = 1e9 - protocolFeeRateBps - revenueShareRateBps;

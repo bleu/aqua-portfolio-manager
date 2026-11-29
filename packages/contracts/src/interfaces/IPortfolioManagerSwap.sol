@@ -28,12 +28,9 @@ interface IPortfolioManagerSwap {
     /// @dev A fee rate at or above 100% (PM_BPS) is nonsensical regardless of how it combines
     ///      with the other two rates.
     error PortfolioManagerSwapFeeRateTooHigh(uint32 rateBps);
-    /// @dev The protocol, operator, and revenue-share rates together would reach or exceed
-    ///      feeBps's own 100% (PM_BPS) budget -- this would underflow netBps in the exact-out
-    ///      path and revert every exact-out swap for the strategy. uint256, not uint32 like the
-    ///      individual rates -- PROTOCOL_FEE_RATE_BPS has no upper bound enforced anywhere, so
-    ///      the sum of all three could itself exceed uint32's range in a pathological deployment,
-    ///      and this value is for display only, never re-fed into fee math.
+    /// @dev Sum of all three rates must stay below feeBps's PM_BPS budget, else exact-out
+    ///      underflows netBps. uint256, not uint32 like the individual rates -- PROTOCOL_FEE_RATE_BPS
+    ///      has no bound of its own, only this combined one, so the sum can exceed uint32's range.
     error PortfolioManagerSwapCombinedFeeRateTooHigh(uint256 combinedBps);
 
     event OperatorTreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);

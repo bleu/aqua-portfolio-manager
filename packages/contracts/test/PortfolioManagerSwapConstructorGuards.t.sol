@@ -243,4 +243,31 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             address(0)
         );
     }
+
+    /// @dev Deploying with rates that already sum to PM_BPS (1e9) must revert immediately,
+    ///      not just a later setter call -- the same combined-cap check runs in the constructor.
+    function test_RevertsOnConstructorRatesSummingToOneHundredPercent() public {
+        vm.expectRevert(
+            abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapCombinedFeeRateTooHigh.selector, 1e9)
+        );
+        new PortfolioManagerRouter(
+            aqua,
+            address(0),
+            address(this),
+            "PM",
+            "1",
+            strategyValidator,
+            sequencerUptimeFeed,
+            tokenRegistry,
+            feedRegistry,
+            protocolTreasury,
+            operatorTreasury,
+            operator,
+            166_666_667,
+            816_666_666,
+            revenueShareAdmin,
+            revenueShareTreasury,
+            16_666_667
+        );
+    }
 }
