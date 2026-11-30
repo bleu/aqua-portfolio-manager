@@ -6,6 +6,7 @@ pragma solidity 0.8.30;
 import {Script, console} from "forge-std/Script.sol";
 import {PortfolioManagerRouter} from "../src/PortfolioManagerRouter.sol";
 import {PortfolioManagerStrategyValidator} from "../src/PortfolioManagerStrategyValidator.sol";
+import {IPortfolioManagerSwap} from "../src/interfaces/IPortfolioManagerSwap.sol";
 
 /// @notice Redeploys only PortfolioManagerStrategyValidator and PortfolioManagerRouter, reusing
 ///         the token/feed registries an earlier Deploy.s.sol run already deployed and populated.
@@ -23,15 +24,24 @@ contract RedeployValidatorAndRouter is Script {
         address aqua = vm.parseJsonAddress(addresses, ".aqua");
         address weth = vm.parseJsonAddress(addresses, ".tokens.WETH.address");
         address sequencerUptimeFeed = vm.parseJsonAddress(addresses, ".sequencerUptimeFeed");
-        address protocolTreasury = vm.parseJsonAddress(addresses, ".protocolTreasury");
-        address operatorTreasury = vm.parseJsonAddress(addresses, ".operatorTreasury");
-        address operator = vm.parseJsonAddress(addresses, ".operator");
-        uint32 protocolFeeRateBps = uint32(vm.parseJsonUint(addresses, ".protocolFeeRateBps"));
-        uint32 operatorFeeRateBps = uint32(vm.parseJsonUint(addresses, ".operatorFeeRateBps"));
-        address revenueShareAdmin = vm.parseJsonAddress(addresses, ".revenueShareAdmin");
-        address revenueShareTreasury = vm.parseJsonAddress(addresses, ".revenueShareTreasury");
-        uint32 revenueShareRateBps = uint32(vm.parseJsonUint(addresses, ".revenueShareRateBps"));
         address protocolAdmin = vm.parseJsonAddress(addresses, ".protocolAdmin");
+        address operator = vm.parseJsonAddress(addresses, ".operator");
+        address revenueShareAdmin = vm.parseJsonAddress(addresses, ".revenueShareAdmin");
+
+        // Indexed to match IPortfolioManagerSwap.FeeRole: Protocol, RevenueShare, Operator.
+        IPortfolioManagerSwap.FeeSlice[3] memory initialFees;
+        initialFees[uint256(IPortfolioManagerSwap.FeeRole.Protocol)] = IPortfolioManagerSwap.FeeSlice({
+            treasury: vm.parseJsonAddress(addresses, ".protocolTreasury"),
+            rateBps: uint32(vm.parseJsonUint(addresses, ".protocolFeeRateBps"))
+        });
+        initialFees[uint256(IPortfolioManagerSwap.FeeRole.RevenueShare)] = IPortfolioManagerSwap.FeeSlice({
+            treasury: vm.parseJsonAddress(addresses, ".revenueShareTreasury"),
+            rateBps: uint32(vm.parseJsonUint(addresses, ".revenueShareRateBps"))
+        });
+        initialFees[uint256(IPortfolioManagerSwap.FeeRole.Operator)] = IPortfolioManagerSwap.FeeSlice({
+            treasury: vm.parseJsonAddress(addresses, ".operatorTreasury"),
+            rateBps: uint32(vm.parseJsonUint(addresses, ".operatorFeeRateBps"))
+        });
 
         // The already-deployed, already-populated registries from the original Deploy.s.sol run --
         // not read from a file, since nothing in this repo persists them outside the frontend's
@@ -55,15 +65,10 @@ contract RedeployValidatorAndRouter is Script {
             sequencerUptimeFeed,
             tokenRegistry,
             feedRegistry,
-            protocolTreasury,
-            operatorTreasury,
+            protocolAdmin,
             operator,
-            protocolFeeRateBps,
-            operatorFeeRateBps,
             revenueShareAdmin,
-            revenueShareTreasury,
-            revenueShareRateBps,
-            protocolAdmin
+            initialFees
         );
 
         vm.stopBroadcast();

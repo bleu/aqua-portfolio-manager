@@ -51,6 +51,31 @@ contract PortfolioManagerOpcodesTest is Test {
     address internal constant REVENUE_SHARE_TREASURY_TEST = address(0xDA2);
     address internal constant PROTOCOL_ADMIN_TEST = address(0x7123);
 
+    /// @dev Indexed to match IPortfolioManagerSwap.FeeRole: Protocol, RevenueShare, Operator.
+    function _initialFees() internal pure returns (IPortfolioManagerSwap.FeeSlice[3] memory fees) {
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Protocol)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: PROTOCOL_TREASURY_TEST, rateBps: FEE_RATE_BPS});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.RevenueShare)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: REVENUE_SHARE_TREASURY_TEST, rateBps: REVENUE_SHARE_RATE_BPS});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Operator)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: OPERATOR_TREASURY_TEST, rateBps: FEE_RATE_BPS});
+    }
+
+    /// @dev Same treasuries as `_initialFees`, but three distinct rates -- see
+    ///      test_EachFeeRecipientReceivesItsOwnDistinctAmountNotASwappedOne.
+    function _distinctFees(uint32 protocolBps, uint32 revenueShareBps, uint32 operatorBps)
+        internal
+        pure
+        returns (IPortfolioManagerSwap.FeeSlice[3] memory fees)
+    {
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Protocol)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: PROTOCOL_TREASURY_TEST, rateBps: protocolBps});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.RevenueShare)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: REVENUE_SHARE_TREASURY_TEST, rateBps: revenueShareBps});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Operator)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: OPERATOR_TREASURY_TEST, rateBps: operatorBps});
+    }
+
     Aqua internal aqua;
     PortfolioManagerRouter internal router;
     PortfolioManagerStrategyValidator internal strategyValidator;
@@ -88,15 +113,10 @@ contract PortfolioManagerOpcodesTest is Test {
             address(sequencerFeed),
             address(tokenRegistry),
             address(feedRegistry),
-            PROTOCOL_TREASURY_TEST,
-            OPERATOR_TREASURY_TEST,
+            PROTOCOL_ADMIN_TEST,
             OPERATOR_TEST,
-            FEE_RATE_BPS,
-            FEE_RATE_BPS,
             REVENUE_SHARE_ADMIN_TEST,
-            REVENUE_SHARE_TREASURY_TEST,
-            REVENUE_SHARE_RATE_BPS,
-            PROTOCOL_ADMIN_TEST
+            _initialFees()
         );
 
         tokenA = new TokenMock("Token A", "TKA");
@@ -332,15 +352,10 @@ contract PortfolioManagerOpcodesTest is Test {
             address(sequencerFeed),
             address(tokenRegistry),
             address(feedRegistry),
-            PROTOCOL_TREASURY_TEST,
-            OPERATOR_TREASURY_TEST,
+            PROTOCOL_ADMIN_TEST,
             OPERATOR_TEST,
-            distinctProtocolBps,
-            distinctOperatorBps,
             REVENUE_SHARE_ADMIN_TEST,
-            REVENUE_SHARE_TREASURY_TEST,
-            distinctRevenueShareBps,
-            PROTOCOL_ADMIN_TEST
+            _distinctFees(distinctProtocolBps, distinctRevenueShareBps, distinctOperatorBps)
         );
         // MockTaker binds its router as an immutable at construction, so swapping the `router`
         // state variable above doesn't retarget an already-built `taker` -- needs a new one too.

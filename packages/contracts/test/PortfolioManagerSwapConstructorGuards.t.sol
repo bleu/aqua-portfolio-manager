@@ -37,6 +37,20 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
     address internal revenueShareTreasury = address(0xDA2);
     address internal protocolAdmin = address(0x7123);
 
+    /// @dev Indexed to match IPortfolioManagerSwap.FeeRole: Protocol, RevenueShare, Operator.
+    function _fees(address protocolTreasury_, address revenueShareTreasury_, address operatorTreasury_)
+        internal
+        pure
+        returns (IPortfolioManagerSwap.FeeSlice[3] memory fees)
+    {
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Protocol)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: protocolTreasury_, rateBps: 166_666_667});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.RevenueShare)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: revenueShareTreasury_, rateBps: 16_666_667});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Operator)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: operatorTreasury_, rateBps: 166_666_667});
+    }
+
     function _deploy(
         address aqua_,
         address strategyValidator_,
@@ -60,15 +74,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             sequencerUptimeFeed_,
             tokenRegistry_,
             feedRegistry_,
-            protocolTreasury_,
-            operatorTreasury_,
+            protocolAdmin_,
             operator_,
-            166_666_667,
-            166_666_667,
             revenueShareAdmin_,
-            revenueShareTreasury_,
-            16_666_667,
-            protocolAdmin_
+            _fees(protocolTreasury_, revenueShareTreasury_, operatorTreasury_)
         );
     }
 
@@ -278,6 +287,9 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
     /// @dev Deploying with rates that already sum to PM_BPS (1e9) must revert immediately,
     ///      not just a later setter call -- the same combined-cap check runs in the constructor.
     function test_RevertsOnConstructorRatesSummingToOneHundredPercent() public {
+        IPortfolioManagerSwap.FeeSlice[3] memory fees = _fees(protocolTreasury, revenueShareTreasury, operatorTreasury);
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Operator)].rateBps = 816_666_666;
+
         vm.expectRevert(
             abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapCombinedFeeRateTooHigh.selector, 1e9)
         );
@@ -291,15 +303,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             sequencerUptimeFeed,
             tokenRegistry,
             feedRegistry,
-            protocolTreasury,
-            operatorTreasury,
+            protocolAdmin,
             operator,
-            166_666_667,
-            816_666_666,
             revenueShareAdmin,
-            revenueShareTreasury,
-            16_666_667,
-            protocolAdmin
+            fees
         );
     }
 }

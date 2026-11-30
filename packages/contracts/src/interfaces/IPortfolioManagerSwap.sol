@@ -4,8 +4,25 @@ pragma solidity 0.8.30;
 /// @custom:license-url https://github.com/1inch/aqua/blob/main/LICENSES/Aqua-Source-1.1.txt
 
 /// @title IPortfolioManagerSwap
-/// @notice Errors and events for the internal PM instruction, exposed separately for tooling.
+/// @notice Errors, events, and shared types for the internal PM instruction, exposed separately for tooling.
 interface IPortfolioManagerSwap {
+    /// @notice Which of the three independently-admin'd cuts carved out of the LP's own `feeBps`:
+    ///         the DAO's protocol fee, 1inch's separate revenue share, or Bleu/Trim's operator fee.
+    ///         Also `fees`'s own index order on `PortfolioManagerSwap`.
+    enum FeeRole {
+        Protocol,
+        RevenueShare,
+        Operator
+    }
+
+    /// @notice One fee's mutable state: its payout address and its PM_BPS-scaled rate. Every
+    ///         FeeRole has exactly one slot; which admin may change it is looked up by role, not
+    ///         stored here -- see `PortfolioManagerSwap`'s three admin immutables.
+    struct FeeSlice {
+        address treasury;
+        uint32 rateBps;
+    }
+
     error PortfolioManagerSwapTokenNotDeclared(address token);
     error PortfolioManagerSwapRecomputeDetected();
     /// @dev PM prices only cross-group swaps.
@@ -21,12 +38,8 @@ interface IPortfolioManagerSwap {
     /// @dev A zero-address critical dependency would brick swaps (or fail with an
     ///      unrelated, unclear revert) and, being immutable, can never be corrected post-deploy.
     error PortfolioManagerSwapZeroAddressDependency();
-    /// @dev Only PROTOCOL_ADMIN may update the DAO's own fee rate or treasury.
-    error PortfolioManagerSwapOnlyProtocolAdmin();
-    /// @dev Only OPERATOR may update Bleu/Trim's own fee rate or treasury.
-    error PortfolioManagerSwapOnlyOperator();
-    /// @dev Only REVENUE_SHARE_ADMIN may update 1inch's revenue-share rate or treasury.
-    error PortfolioManagerSwapOnlyRevenueShareAdmin();
+    /// @dev Only that FeeRole's own admin (PROTOCOL_ADMIN/REVENUE_SHARE_ADMIN/OPERATOR) may update its treasury or rate.
+    error PortfolioManagerSwapOnlyFeeAdmin(FeeRole role);
     /// @dev A fee rate at or above 100% (PM_BPS) is nonsensical regardless of how it combines
     ///      with the other two rates.
     error PortfolioManagerSwapFeeRateTooHigh(uint32 rateBps);
@@ -35,10 +48,6 @@ interface IPortfolioManagerSwap {
     ///      own check and still combine past PM_BPS with the other two.
     error PortfolioManagerSwapCombinedFeeRateTooHigh(uint256 combinedBps);
 
-    event ProtocolTreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
-    event ProtocolFeeRateUpdated(uint32 oldRateBps, uint32 newRateBps);
-    event OperatorTreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
-    event OperatorFeeRateUpdated(uint32 oldRateBps, uint32 newRateBps);
-    event RevenueShareTreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
-    event RevenueShareRateUpdated(uint32 oldRateBps, uint32 newRateBps);
+    event FeeTreasuryUpdated(FeeRole indexed role, address indexed oldTreasury, address indexed newTreasury);
+    event FeeRateUpdated(FeeRole indexed role, uint32 oldRateBps, uint32 newRateBps);
 }

@@ -18,6 +18,7 @@ import {PortfolioManagerArgsCodec} from "../src/utils/PortfolioManagerArgsCodec.
 import {PortfolioManagerStrategyValidator} from "../src/PortfolioManagerStrategyValidator.sol";
 import {PortfolioManagerTokenRegistry} from "../src/utils/PortfolioManagerTokenRegistry.sol";
 import {PortfolioManagerFeedRegistry} from "../src/utils/PortfolioManagerFeedRegistry.sol";
+import {IPortfolioManagerSwap} from "../src/interfaces/IPortfolioManagerSwap.sol";
 import {MockAggregatorV3} from "./OracleAdapter.t.sol";
 
 /// @notice `PortfolioManagerOpcodes._opcodes()`'s array order has no compiler-enforced link to
@@ -41,6 +42,17 @@ contract PortfolioManagerOpcodesLayoutGuardTest is Test {
     address internal constant PROTOCOL_ADMIN_TEST = address(0x7123);
     uint32 internal constant REVENUE_SHARE_RATE_BPS_TEST = 16_666_667;
     uint32 internal constant FEE_RATE_BPS = 166_666_667;
+
+    /// @dev Indexed to match IPortfolioManagerSwap.FeeRole: Protocol, RevenueShare, Operator.
+    function _initialFees() internal pure returns (IPortfolioManagerSwap.FeeSlice[3] memory fees) {
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Protocol)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: PROTOCOL_TREASURY_TEST, rateBps: FEE_RATE_BPS});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.RevenueShare)] = IPortfolioManagerSwap.FeeSlice({
+            treasury: REVENUE_SHARE_TREASURY_TEST, rateBps: REVENUE_SHARE_RATE_BPS_TEST
+        });
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Operator)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: OPERATOR_TREASURY_TEST, rateBps: FEE_RATE_BPS});
+    }
 
     Aqua internal aqua;
     PortfolioManagerRouter internal router;
@@ -80,15 +92,10 @@ contract PortfolioManagerOpcodesLayoutGuardTest is Test {
             address(sequencerFeed),
             address(tokenRegistry),
             address(feedRegistry),
-            PROTOCOL_TREASURY_TEST,
-            OPERATOR_TREASURY_TEST,
+            PROTOCOL_ADMIN_TEST,
             OPERATOR_TEST,
-            FEE_RATE_BPS,
-            FEE_RATE_BPS,
             REVENUE_SHARE_ADMIN_TEST,
-            REVENUE_SHARE_TREASURY_TEST,
-            REVENUE_SHARE_RATE_BPS_TEST,
-            PROTOCOL_ADMIN_TEST
+            _initialFees()
         );
 
         tokenA = new TokenMock("Token A", "TKA");

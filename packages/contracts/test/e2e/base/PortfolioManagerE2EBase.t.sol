@@ -19,6 +19,7 @@ import {PortfolioManagerProgramBuilder} from "../../../src/utils/PortfolioManage
 import {PortfolioManagerStrategyValidator} from "../../../src/PortfolioManagerStrategyValidator.sol";
 import {PortfolioManagerTokenRegistry} from "../../../src/utils/PortfolioManagerTokenRegistry.sol";
 import {PortfolioManagerFeedRegistry} from "../../../src/utils/PortfolioManagerFeedRegistry.sol";
+import {IPortfolioManagerSwap} from "../../../src/interfaces/IPortfolioManagerSwap.sol";
 import {MockTaker} from "../../../lib/swap-vm/test/mocks/MockTaker.sol";
 
 /// @notice Deploys PM contracts and a WETH/DAI Safe with two single-member groups on the Base fork.
@@ -50,6 +51,16 @@ abstract contract PortfolioManagerE2EBase is AquaE2EBase {
     address internal constant REVENUE_SHARE_ADMIN_TEST = address(0x7122);
     address internal constant REVENUE_SHARE_TREASURY_TEST = address(0xDA2);
     address internal constant PROTOCOL_ADMIN_TEST = address(0x7123);
+
+    /// @dev Indexed to match IPortfolioManagerSwap.FeeRole: Protocol, RevenueShare, Operator.
+    function _initialFees() internal pure returns (IPortfolioManagerSwap.FeeSlice[3] memory fees) {
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Protocol)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: PROTOCOL_TREASURY_TEST, rateBps: FEE_RATE_BPS});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.RevenueShare)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: REVENUE_SHARE_TREASURY_TEST, rateBps: REVENUE_SHARE_RATE_BPS});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Operator)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: OPERATOR_TREASURY_TEST, rateBps: FEE_RATE_BPS});
+    }
 
     /// @dev WETH predeploy address, standard across every OP-stack chain (Base included).
     address internal constant WETH_BASE = 0x4200000000000000000000000000000000000006;
@@ -90,15 +101,10 @@ abstract contract PortfolioManagerE2EBase is AquaE2EBase {
             SEQUENCER_UPTIME_FEED_MAINNET,
             address(tokenRegistry),
             address(feedRegistry),
-            PROTOCOL_TREASURY_TEST,
-            OPERATOR_TREASURY_TEST,
+            PROTOCOL_ADMIN_TEST,
             OPERATOR_TEST,
-            FEE_RATE_BPS,
-            FEE_RATE_BPS,
             REVENUE_SHARE_ADMIN_TEST,
-            REVENUE_SHARE_TREASURY_TEST,
-            REVENUE_SHARE_RATE_BPS,
-            PROTOCOL_ADMIN_TEST
+            _initialFees()
         );
         multiSendCallOnly = new MultiSendCallOnly();
         pmSafe = _newSafe(1); // distinct salt nonce from BasketScopeGuardE2E's/the multi-token fixture's Safes

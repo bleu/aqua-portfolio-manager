@@ -23,6 +23,7 @@ import {GatedPortfolioManagerProgramBuilder} from "../../src/utils/GatedPortfoli
 import {PortfolioManagerStrategyValidator} from "../../src/PortfolioManagerStrategyValidator.sol";
 import {PortfolioManagerTokenRegistry} from "../../src/utils/PortfolioManagerTokenRegistry.sol";
 import {PortfolioManagerFeedRegistry} from "../../src/utils/PortfolioManagerFeedRegistry.sol";
+import {IPortfolioManagerSwap} from "../../src/interfaces/IPortfolioManagerSwap.sol";
 import {Arbitrageur} from "../../src/Arbitrageur.sol";
 import {IArbitrageur} from "../../src/interfaces/IArbitrageur.sol";
 
@@ -71,6 +72,17 @@ contract ArbitrageurFlashE2ETest is AquaE2EBase {
     address internal constant REVENUE_SHARE_TREASURY_TEST = address(0xDA2);
     address internal constant PROTOCOL_ADMIN_TEST = address(0x7123);
     uint32 internal constant REVENUE_SHARE_RATE_BPS_TEST = 16_666_667;
+
+    /// @dev Indexed to match IPortfolioManagerSwap.FeeRole: Protocol, RevenueShare, Operator.
+    function _initialFees() internal pure returns (IPortfolioManagerSwap.FeeSlice[3] memory fees) {
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Protocol)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: PROTOCOL_TREASURY_TEST, rateBps: FEE_RATE_BPS});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.RevenueShare)] = IPortfolioManagerSwap.FeeSlice({
+            treasury: REVENUE_SHARE_TREASURY_TEST, rateBps: REVENUE_SHARE_RATE_BPS_TEST
+        });
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Operator)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: OPERATOR_TREASURY_TEST, rateBps: FEE_RATE_BPS});
+    }
 
     /// @dev Chainlink ETH/USD on Base — https://basescan.org/address/0x71041dddad3595f9ced3dccfbe3d1f4b0a16bb70
     address internal constant ETH_USD_FEED_BASE = 0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70;
@@ -142,15 +154,10 @@ contract ArbitrageurFlashE2ETest is AquaE2EBase {
             SEQUENCER_UPTIME_FEED_MAINNET,
             address(tokenRegistry),
             address(feedRegistry),
-            PROTOCOL_TREASURY_TEST,
-            OPERATOR_TREASURY_TEST,
+            PROTOCOL_ADMIN_TEST,
             OPERATOR_TEST,
-            FEE_RATE_BPS,
-            FEE_RATE_BPS,
             REVENUE_SHARE_ADMIN_TEST,
-            REVENUE_SHARE_TREASURY_TEST,
-            REVENUE_SHARE_RATE_BPS_TEST,
-            PROTOCOL_ADMIN_TEST
+            _initialFees()
         );
         multiSendCallOnly = new MultiSendCallOnly();
         pmSafe = _newSafe(3); // distinct salt nonce from the other E2E fixtures' Safes
