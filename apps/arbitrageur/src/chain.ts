@@ -14,17 +14,40 @@ export function makeClients(config: Config) {
   return { account, publicClient, walletClient };
 }
 
-export async function tokenDecimals(client: PublicClient, token: Address): Promise<number> {
-  return withRateLimitRetry(() => client.readContract({ address: token, abi: erc20Abi, functionName: "decimals" }));
+export interface TokenState {
+  balance: bigint;
+  decimals: number;
 }
 
-/// Live balance, not the indexer's synced copy -- the curve itself prices off `balanceOf` at
-/// quote time (PortfolioManagerSwap._groupValueWad), so a group-value computation meant to match
-/// it reads the same real-time source, not a snapshot that can lag by a sync interval.
-export async function tokenBalance(client: PublicClient, token: Address, owner: Address): Promise<bigint> {
-  return withRateLimitRetry(() =>
-    client.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [owner] }),
+// Base's Multicall3 deployment -- the same deterministic address on virtually every EVM chain.
+const MULTICALL3_ADDRESS: Address = "0xcA11bde05977b3631167028862bE2a173976CA11";
+
+/// Live balance+decimals via one multicall, matching the curve's own real-time balanceOf read
+/// (PortfolioManagerSwap._groupValueWad) instead of a lagging indexer snapshot.
+export async function fetchTokenStates(
+  client: PublicClient,
+  tokens: Address[],
+  owner: Address,
+): Promise<Map<Address, TokenState>> {
+  if (tokens.length === 0) return new Map();
+  const results = await withRateLimitRetry(() =>
+    client.multicall({
+      multicallAddress: MULTICALL3_ADDRESS,
+      contracts: tokens.flatMap(
+        (token) =>
+          [
+            { address: token, abi: erc20Abi, functionName: "balanceOf", args: [owner] },
+            { address: token, abi: erc20Abi, functionName: "decimals" },
+          ] as const,
+      ),
+      allowFailure: false,
+    }),
   );
+  const states = new Map<Address, TokenState>();
+  tokens.forEach((token, i) => {
+    states.set(token, { balance: results[i * 2] as bigint, decimals: results[i * 2 + 1] as number });
+  });
+  return states;
 }
 
 /// Base's public RPC returns a non-standard JSON-RPC error code (-32016, "over rate limit") for
