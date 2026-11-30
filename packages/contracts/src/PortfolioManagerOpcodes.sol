@@ -6,6 +6,7 @@ pragma solidity 0.8.30;
 import {Context} from "swap-vm/libs/VM.sol";
 import {Controls} from "swap-vm/instructions/Controls.sol";
 import {PortfolioManagerSwap} from "./PortfolioManagerSwap.sol";
+import {IPortfolioManagerSwap} from "./interfaces/IPortfolioManagerSwap.sol";
 
 /// @dev Never deployed on its own -- only ever inherited by `PortfolioManagerRouter`.
 abstract contract PortfolioManagerOpcodes is PortfolioManagerSwap, Controls {
@@ -26,11 +27,10 @@ abstract contract PortfolioManagerOpcodes is PortfolioManagerSwap, Controls {
         address sequencerUptimeFeed,
         address tokenRegistry,
         address feedRegistry,
-        address protocolTreasury,
-        address operatorTreasury,
+        address protocolAdmin,
         address operator,
-        uint32 protocolFeeRateBps,
-        uint32 operatorFeeRateBps
+        address revenueShareAdmin,
+        IPortfolioManagerSwap.FeeSlice[3] memory initialFees
     )
         PortfolioManagerSwap(
             aqua,
@@ -38,11 +38,10 @@ abstract contract PortfolioManagerOpcodes is PortfolioManagerSwap, Controls {
             sequencerUptimeFeed,
             tokenRegistry,
             feedRegistry,
-            protocolTreasury,
-            operatorTreasury,
+            protocolAdmin,
             operator,
-            protocolFeeRateBps,
-            operatorFeeRateBps
+            revenueShareAdmin,
+            initialFees
         )
     {}
 

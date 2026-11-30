@@ -33,6 +33,23 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
     address internal protocolTreasury = address(0xDA0);
     address internal operatorTreasury = address(0x7121);
     address internal operator = address(0x7120);
+    address internal revenueShareAdmin = address(0x7122);
+    address internal revenueShareTreasury = address(0xDA2);
+    address internal protocolAdmin = address(0x7123);
+
+    /// @dev Indexed to match IPortfolioManagerSwap.FeeRole: Protocol, RevenueShare, Operator.
+    function _fees(address protocolTreasury_, address revenueShareTreasury_, address operatorTreasury_)
+        internal
+        pure
+        returns (IPortfolioManagerSwap.FeeSlice[3] memory fees)
+    {
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Protocol)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: protocolTreasury_, rateBps: 166_666_667});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.RevenueShare)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: revenueShareTreasury_, rateBps: 16_666_667});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Operator)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: operatorTreasury_, rateBps: 166_666_667});
+    }
 
     function _deploy(
         address aqua_,
@@ -42,7 +59,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
         address feedRegistry_,
         address protocolTreasury_,
         address operatorTreasury_,
-        address operator_
+        address operator_,
+        address revenueShareAdmin_,
+        address revenueShareTreasury_,
+        address protocolAdmin_
     ) internal returns (PortfolioManagerRouter) {
         return new PortfolioManagerRouter(
             aqua_,
@@ -54,11 +74,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             sequencerUptimeFeed_,
             tokenRegistry_,
             feedRegistry_,
-            protocolTreasury_,
-            operatorTreasury_,
+            protocolAdmin_,
             operator_,
-            166_666_667,
-            166_666_667
+            revenueShareAdmin_,
+            _fees(protocolTreasury_, revenueShareTreasury_, operatorTreasury_)
         );
     }
 
@@ -71,7 +90,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             feedRegistry,
             protocolTreasury,
             operatorTreasury,
-            operator
+            operator,
+            revenueShareAdmin,
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -85,7 +107,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             feedRegistry,
             protocolTreasury,
             operatorTreasury,
-            operator
+            operator,
+            revenueShareAdmin,
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -99,7 +124,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             feedRegistry,
             protocolTreasury,
             operatorTreasury,
-            operator
+            operator,
+            revenueShareAdmin,
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -113,7 +141,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             feedRegistry,
             protocolTreasury,
             operatorTreasury,
-            operator
+            operator,
+            revenueShareAdmin,
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -127,7 +158,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             feedRegistry,
             protocolTreasury,
             operatorTreasury,
-            operator
+            operator,
+            revenueShareAdmin,
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -141,7 +175,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             address(0),
             protocolTreasury,
             operatorTreasury,
-            operator
+            operator,
+            revenueShareAdmin,
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -155,7 +192,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             feedRegistry,
             address(0),
             operatorTreasury,
-            operator
+            operator,
+            revenueShareAdmin,
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -169,7 +209,10 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             feedRegistry,
             protocolTreasury,
             address(0),
-            operator
+            operator,
+            revenueShareAdmin,
+            revenueShareTreasury,
+            protocolAdmin
         );
     }
 
@@ -183,7 +226,87 @@ contract PortfolioManagerSwapConstructorGuardsTest is Test {
             feedRegistry,
             protocolTreasury,
             operatorTreasury,
+            address(0),
+            revenueShareAdmin,
+            revenueShareTreasury,
+            protocolAdmin
+        );
+    }
+
+    function test_RevertsOnZeroAddressRevenueShareAdmin() public {
+        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapZeroAddressDependency.selector);
+        _deploy(
+            aqua,
+            strategyValidator,
+            sequencerUptimeFeed,
+            tokenRegistry,
+            feedRegistry,
+            protocolTreasury,
+            operatorTreasury,
+            operator,
+            address(0),
+            revenueShareTreasury,
+            protocolAdmin
+        );
+    }
+
+    function test_RevertsOnZeroAddressRevenueShareTreasury() public {
+        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapZeroAddressDependency.selector);
+        _deploy(
+            aqua,
+            strategyValidator,
+            sequencerUptimeFeed,
+            tokenRegistry,
+            feedRegistry,
+            protocolTreasury,
+            operatorTreasury,
+            operator,
+            revenueShareAdmin,
+            address(0),
+            protocolAdmin
+        );
+    }
+
+    function test_RevertsOnZeroAddressProtocolAdmin() public {
+        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapZeroAddressDependency.selector);
+        _deploy(
+            aqua,
+            strategyValidator,
+            sequencerUptimeFeed,
+            tokenRegistry,
+            feedRegistry,
+            protocolTreasury,
+            operatorTreasury,
+            operator,
+            revenueShareAdmin,
+            revenueShareTreasury,
             address(0)
+        );
+    }
+
+    /// @dev Deploying with rates that already sum to PM_BPS (1e9) must revert immediately,
+    ///      not just a later setter call -- the same combined-cap check runs in the constructor.
+    function test_RevertsOnConstructorRatesSummingToOneHundredPercent() public {
+        IPortfolioManagerSwap.FeeSlice[3] memory fees = _fees(protocolTreasury, revenueShareTreasury, operatorTreasury);
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Operator)].rateBps = 816_666_666;
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapCombinedFeeRateTooHigh.selector, 1e9)
+        );
+        new PortfolioManagerRouter(
+            aqua,
+            address(0),
+            address(this),
+            "PM",
+            "1",
+            strategyValidator,
+            sequencerUptimeFeed,
+            tokenRegistry,
+            feedRegistry,
+            protocolAdmin,
+            operator,
+            revenueShareAdmin,
+            fees
         );
     }
 }

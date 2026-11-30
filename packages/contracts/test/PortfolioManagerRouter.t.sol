@@ -22,6 +22,20 @@ contract PortfolioManagerRouterTest is Test {
     address internal operator = address(0x7120000000000000000000000000000000000);
     uint32 internal protocolFeeRateBps = 166_666_667;
     uint32 internal operatorFeeRateBps = 166_666_667;
+    address internal revenueShareAdmin = address(0x7122000000000000000000000000000000000);
+    address internal revenueShareTreasury = address(0xDA20000000000000000000000000000000000);
+    uint32 internal revenueShareRateBps = 16_666_667;
+    address internal protocolAdmin = address(0x7123000000000000000000000000000000000);
+
+    /// @dev Indexed to match IPortfolioManagerSwap.FeeRole: Protocol, RevenueShare, Operator.
+    function _initialFees() internal view returns (IPortfolioManagerSwap.FeeSlice[3] memory fees) {
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Protocol)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: protocolTreasury, rateBps: protocolFeeRateBps});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.RevenueShare)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: revenueShareTreasury, rateBps: revenueShareRateBps});
+        fees[uint256(IPortfolioManagerSwap.FeeRole.Operator)] =
+            IPortfolioManagerSwap.FeeSlice({treasury: operatorTreasury, rateBps: operatorFeeRateBps});
+    }
 
     function _deploy() internal returns (PortfolioManagerRouter) {
         return new PortfolioManagerRouter(
@@ -34,11 +48,10 @@ contract PortfolioManagerRouterTest is Test {
             sequencerUptimeFeed,
             tokenRegistry,
             feedRegistry,
-            protocolTreasury,
-            operatorTreasury,
+            protocolAdmin,
             operator,
-            protocolFeeRateBps,
-            operatorFeeRateBps
+            revenueShareAdmin,
+            _initialFees()
         );
     }
 
@@ -48,9 +61,9 @@ contract PortfolioManagerRouterTest is Test {
         assertEq(address(router.AQUA()), aqua, "AQUA must be the address passed to the constructor");
         assertEq(router.owner(), owner, "owner (Rescuable/Ownable) must be the address passed to the constructor");
         assertEq(
-            router.PROTOCOL_TREASURY(),
+            router.protocolTreasury(),
             protocolTreasury,
-            "PROTOCOL_TREASURY must be the address passed to the constructor"
+            "protocolTreasury must be the address passed to the constructor"
         );
         assertEq(
             router.operatorTreasury(),
@@ -59,15 +72,100 @@ contract PortfolioManagerRouterTest is Test {
         );
         assertEq(router.OPERATOR(), operator, "OPERATOR must be the address passed to the constructor");
         assertEq(
-            router.PROTOCOL_FEE_RATE_BPS(),
+            router.protocolFeeRateBps(),
             protocolFeeRateBps,
-            "PROTOCOL_FEE_RATE_BPS must be the rate passed to the constructor"
+            "protocolFeeRateBps must be the rate passed to the constructor"
         );
         assertEq(
             router.operatorFeeRateBps(),
             operatorFeeRateBps,
             "operatorFeeRateBps must be the rate passed to the constructor"
         );
+        assertEq(
+            router.REVENUE_SHARE_ADMIN(),
+            revenueShareAdmin,
+            "REVENUE_SHARE_ADMIN must be the address passed to the constructor"
+        );
+        assertEq(
+            router.revenueShareTreasury(),
+            revenueShareTreasury,
+            "revenueShareTreasury must be the address passed to the constructor"
+        );
+        assertEq(
+            router.revenueShareRateBps(),
+            revenueShareRateBps,
+            "revenueShareRateBps must be the rate passed to the constructor"
+        );
+        assertEq(router.PROTOCOL_ADMIN(), protocolAdmin, "PROTOCOL_ADMIN must be the address passed to the constructor");
+    }
+
+    function test_ProtocolAdminCanUpdateProtocolTreasury() public {
+        PortfolioManagerRouter router = _deploy();
+        address newProtocolTreasury = address(0xBEEF);
+
+        vm.prank(protocolAdmin);
+        router.setFeeTreasury(IPortfolioManagerSwap.FeeRole.Protocol, newProtocolTreasury);
+
+        assertEq(router.protocolTreasury(), newProtocolTreasury);
+    }
+
+    function test_SetProtocolTreasuryRevertsOnZeroAddress() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.prank(protocolAdmin);
+        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapZeroAddressDependency.selector);
+        router.setFeeTreasury(IPortfolioManagerSwap.FeeRole.Protocol, address(0));
+    }
+
+    function test_ProtocolAdminCanUpdateProtocolFeeRateBps() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.prank(protocolAdmin);
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.Protocol, 0);
+
+        assertEq(router.protocolFeeRateBps(), 0, "PROTOCOL_ADMIN can lower its own rate, including to zero");
+    }
+
+    function test_NonProtocolAdminCannotUpdateProtocolTreasury() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IPortfolioManagerSwap.PortfolioManagerSwapOnlyFeeAdmin.selector, IPortfolioManagerSwap.FeeRole.Protocol
+            )
+        );
+        router.setFeeTreasury(IPortfolioManagerSwap.FeeRole.Protocol, address(0xBEEF));
+    }
+
+    function test_NonProtocolAdminCannotUpdateProtocolFeeRateBps() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IPortfolioManagerSwap.PortfolioManagerSwapOnlyFeeAdmin.selector, IPortfolioManagerSwap.FeeRole.Protocol
+            )
+        );
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.Protocol, 0);
+    }
+
+    function test_NotEvenOperatorCanUpdateProtocolConfig() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.prank(operator);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IPortfolioManagerSwap.PortfolioManagerSwapOnlyFeeAdmin.selector, IPortfolioManagerSwap.FeeRole.Protocol
+            )
+        );
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.Protocol, 0);
+    }
+
+    function test_SetProtocolFeeRateBpsRevertsAtOrAboveOneHundredPercent() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.prank(protocolAdmin);
+        vm.expectRevert(abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapFeeRateTooHigh.selector, 1e9));
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.Protocol, 1e9);
     }
 
     function test_OperatorCanUpdateOperatorTreasury() public {
@@ -75,7 +173,7 @@ contract PortfolioManagerRouterTest is Test {
         address newOperatorTreasury = address(0xBEEF);
 
         vm.prank(operator);
-        router.setOperatorTreasury(newOperatorTreasury);
+        router.setFeeTreasury(IPortfolioManagerSwap.FeeRole.Operator, newOperatorTreasury);
 
         assertEq(router.operatorTreasury(), newOperatorTreasury);
     }
@@ -84,7 +182,7 @@ contract PortfolioManagerRouterTest is Test {
         PortfolioManagerRouter router = _deploy();
 
         vm.prank(operator);
-        router.setOperatorFeeRateBps(0);
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.Operator, 0);
 
         assertEq(router.operatorFeeRateBps(), 0, "OPERATOR can lower its own rate, including to zero");
     }
@@ -92,23 +190,35 @@ contract PortfolioManagerRouterTest is Test {
     function test_NonOperatorCannotUpdateOperatorTreasury() public {
         PortfolioManagerRouter router = _deploy();
 
-        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapOnlyOperator.selector);
-        router.setOperatorTreasury(address(0xBEEF));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IPortfolioManagerSwap.PortfolioManagerSwapOnlyFeeAdmin.selector, IPortfolioManagerSwap.FeeRole.Operator
+            )
+        );
+        router.setFeeTreasury(IPortfolioManagerSwap.FeeRole.Operator, address(0xBEEF));
     }
 
     function test_NonOperatorCannotUpdateOperatorFeeRateBps() public {
         PortfolioManagerRouter router = _deploy();
 
-        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapOnlyOperator.selector);
-        router.setOperatorFeeRateBps(0);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IPortfolioManagerSwap.PortfolioManagerSwapOnlyFeeAdmin.selector, IPortfolioManagerSwap.FeeRole.Operator
+            )
+        );
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.Operator, 0);
     }
 
     function test_NotEvenProtocolCanUpdateOperatorConfig() public {
         PortfolioManagerRouter router = _deploy();
 
-        vm.prank(protocolTreasury);
-        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapOnlyOperator.selector);
-        router.setOperatorFeeRateBps(0);
+        vm.prank(protocolAdmin);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IPortfolioManagerSwap.PortfolioManagerSwapOnlyFeeAdmin.selector, IPortfolioManagerSwap.FeeRole.Operator
+            )
+        );
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.Operator, 0);
     }
 
     function test_SetOperatorTreasuryRevertsOnZeroAddress() public {
@@ -116,7 +226,7 @@ contract PortfolioManagerRouterTest is Test {
 
         vm.prank(operator);
         vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapZeroAddressDependency.selector);
-        router.setOperatorTreasury(address(0));
+        router.setFeeTreasury(IPortfolioManagerSwap.FeeRole.Operator, address(0));
     }
 
     function test_SetOperatorFeeRateBpsRevertsAtOrAboveOneHundredPercent() public {
@@ -124,6 +234,114 @@ contract PortfolioManagerRouterTest is Test {
 
         vm.prank(operator);
         vm.expectRevert(abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapFeeRateTooHigh.selector, 1e9));
-        router.setOperatorFeeRateBps(1e9);
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.Operator, 1e9);
+    }
+
+    function test_RevenueShareAdminCanUpdateRevenueShareTreasury() public {
+        PortfolioManagerRouter router = _deploy();
+        address newRevenueShareTreasury = address(0xBEEF);
+
+        vm.prank(revenueShareAdmin);
+        router.setFeeTreasury(IPortfolioManagerSwap.FeeRole.RevenueShare, newRevenueShareTreasury);
+
+        assertEq(router.revenueShareTreasury(), newRevenueShareTreasury);
+    }
+
+    function test_SetRevenueShareTreasuryRevertsOnZeroAddress() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.prank(revenueShareAdmin);
+        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapZeroAddressDependency.selector);
+        router.setFeeTreasury(IPortfolioManagerSwap.FeeRole.RevenueShare, address(0));
+    }
+
+    function test_RevenueShareAdminCanUpdateRevenueShareRateBps() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.prank(revenueShareAdmin);
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.RevenueShare, 0);
+
+        assertEq(router.revenueShareRateBps(), 0, "REVENUE_SHARE_ADMIN can lower its own rate, including to zero");
+    }
+
+    function test_NonRevenueShareAdminCannotUpdateRevenueShareTreasury() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IPortfolioManagerSwap.PortfolioManagerSwapOnlyFeeAdmin.selector,
+                IPortfolioManagerSwap.FeeRole.RevenueShare
+            )
+        );
+        router.setFeeTreasury(IPortfolioManagerSwap.FeeRole.RevenueShare, address(0xBEEF));
+    }
+
+    function test_NonRevenueShareAdminCannotUpdateRevenueShareRateBps() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IPortfolioManagerSwap.PortfolioManagerSwapOnlyFeeAdmin.selector,
+                IPortfolioManagerSwap.FeeRole.RevenueShare
+            )
+        );
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.RevenueShare, 0);
+    }
+
+    function test_NotEvenOperatorCanUpdateRevenueShareConfig() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.prank(operator);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IPortfolioManagerSwap.PortfolioManagerSwapOnlyFeeAdmin.selector,
+                IPortfolioManagerSwap.FeeRole.RevenueShare
+            )
+        );
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.RevenueShare, 0);
+    }
+
+    function test_SetRevenueShareRateBpsRevertsAtOrAboveOneHundredPercent() public {
+        PortfolioManagerRouter router = _deploy();
+
+        vm.prank(revenueShareAdmin);
+        vm.expectRevert(abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapFeeRateTooHigh.selector, 1e9));
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.RevenueShare, 1e9);
+    }
+
+    /// @dev Sums the other two rates up to exactly PM_BPS once this rate is added.
+    function test_SetProtocolFeeRateBpsRevertsWhenCombinedWithOtherRatesReachesOneHundredPercent() public {
+        PortfolioManagerRouter router = _deploy();
+        uint32 tooHighCombined = 1e9 - operatorFeeRateBps - revenueShareRateBps;
+
+        vm.prank(protocolAdmin);
+        vm.expectRevert(
+            abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapCombinedFeeRateTooHigh.selector, 1e9)
+        );
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.Protocol, tooHighCombined);
+    }
+
+    /// @dev Sums the other two rates up to exactly PM_BPS once this rate is added.
+    function test_SetOperatorFeeRateBpsRevertsWhenCombinedWithOtherRatesReachesOneHundredPercent() public {
+        PortfolioManagerRouter router = _deploy();
+        uint32 tooHighCombined = 1e9 - protocolFeeRateBps - revenueShareRateBps;
+
+        vm.prank(operator);
+        vm.expectRevert(
+            abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapCombinedFeeRateTooHigh.selector, 1e9)
+        );
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.Operator, tooHighCombined);
+    }
+
+    /// @dev Sums the other two rates up to exactly PM_BPS once this rate is added.
+    function test_SetRevenueShareRateBpsRevertsWhenCombinedWithOtherRatesReachesOneHundredPercent() public {
+        PortfolioManagerRouter router = _deploy();
+        uint32 tooHighCombined = 1e9 - protocolFeeRateBps - operatorFeeRateBps;
+
+        vm.prank(revenueShareAdmin);
+        vm.expectRevert(
+            abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapCombinedFeeRateTooHigh.selector, 1e9)
+        );
+        router.setFeeRateBps(IPortfolioManagerSwap.FeeRole.RevenueShare, tooHighCombined);
     }
 }

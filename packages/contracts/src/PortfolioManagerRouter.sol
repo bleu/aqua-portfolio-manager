@@ -8,6 +8,7 @@ import {Context} from "swap-vm/libs/VM.sol";
 import {Simulator} from "@1inch/solidity-utils/contracts/mixins/Simulator.sol";
 import {SwapVM} from "swap-vm/SwapVM.sol";
 import {PortfolioManagerOpcodes} from "./PortfolioManagerOpcodes.sol";
+import {IPortfolioManagerSwap} from "./interfaces/IPortfolioManagerSwap.sol";
 
 contract PortfolioManagerRouter is Simulator, SwapVM, PortfolioManagerOpcodes {
     constructor(
@@ -20,11 +21,10 @@ contract PortfolioManagerRouter is Simulator, SwapVM, PortfolioManagerOpcodes {
         address sequencerUptimeFeed,
         address tokenRegistry,
         address feedRegistry,
-        address protocolTreasury,
-        address operatorTreasury,
+        address protocolAdmin,
         address operator,
-        uint32 protocolFeeRateBps,
-        uint32 operatorFeeRateBps
+        address revenueShareAdmin,
+        IPortfolioManagerSwap.FeeSlice[3] memory initialFees
     )
         SwapVM(aqua, weth, owner, name, version)
         PortfolioManagerOpcodes(
@@ -33,11 +33,10 @@ contract PortfolioManagerRouter is Simulator, SwapVM, PortfolioManagerOpcodes {
             sequencerUptimeFeed,
             tokenRegistry,
             feedRegistry,
-            protocolTreasury,
-            operatorTreasury,
+            protocolAdmin,
             operator,
-            protocolFeeRateBps,
-            operatorFeeRateBps
+            revenueShareAdmin,
+            initialFees
         )
     {}
 

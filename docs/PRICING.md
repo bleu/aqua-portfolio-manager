@@ -63,21 +63,25 @@ Require `A_o < B_o`. Zero output requires zero input.
 
 ## Protocol fee
 
-Two fees are skimmed from the LP curve fee (`feeBps`), computed independently of each other, not split from one combined amount.
-[PortfolioManagerFee](../packages/contracts/src/utils/PortfolioManagerFee.sol) holds only the pure rate-application math; `PortfolioManagerSwap` holds the configured rates and recipients.
+Three fees are skimmed from the LP curve fee (`feeBps`), computed independently of each other, not split from one combined amount. Each is a `FeeRole` (`Protocol`, `RevenueShare`, `Operator`) indexing one slot of `PortfolioManagerSwap`'s `fees` array, a `FeeSlice { treasury; rateBps; }` pair. [PortfolioManagerFee](../packages/contracts/src/utils/PortfolioManagerFee.sol) holds only the pure rate-application math; `PortfolioManagerSwap` holds the array and the three admin addresses that control it.
 
-- **DAO fee**: to `PROTOCOL_TREASURY`, at `PROTOCOL_FEE_RATE_BPS`. Both set once in `PortfolioManagerRouter`'s constructor and stored `immutable` -- changing either needs a new Router deployment. No setter exists for either, matching 1inch Operations' own request that their fee stay outside Bleu's control. Launches at a flat one sixth of `feeBps`.
-- **Bleu/Trim fee**: to `operatorTreasury`, at `operatorFeeRateBps`. Both are ordinary mutable state, settable at any time by `OPERATOR` (an address fixed at construction) via `setOperatorTreasury`/`setOperatorFeeRateBps` -- no new Router deployment needed. `setOperatorFeeRateBps` rejects a rate at or above 100% as a sanity check. Launches at a flat one sixth of `feeBps` too, per the business decision recorded on BLEUDEV-457 (superseding an earlier 50/50-split arrangement and an earlier one-tenth figure).
+- **DAO fee (1inch's protocol fee, `FeeRole.Protocol`)**: `fees[Protocol]`'s treasury and rate are mutable at any time by `PROTOCOL_ADMIN` (an address fixed at construction, 1inch's own operational key) via `setFeeTreasury(Protocol, ...)`/`setFeeRateBps(Protocol, ...)` -- no new Router deployment needed. Launches at a flat one sixth of `feeBps`.
+- **1inch revenue share (`FeeRole.RevenueShare`)**: `fees[RevenueShare]`'s treasury and rate are mutable at any time by `REVENUE_SHARE_ADMIN` (an address fixed at construction, 1inch's own operational key -- a separate role from `PROTOCOL_ADMIN`, so 1inch can assign different keys to each cut if they choose; nothing here requires them to be the same wallet) via the same `setFeeTreasury`/`setFeeRateBps` calls, passing `RevenueShare` -- no new Router deployment needed. A separate, independently-tracked cut from the DAO fee above, even though both currently pay the same treasury address. Launches at one tenth of the DAO fee's own rate -- a flat one sixtieth of `feeBps` -- per 1inch's own request, on top of, not instead of, the DAO fee.
+- **Bleu/Trim fee (`FeeRole.Operator`)**: `fees[Operator]`'s treasury and rate are mutable at any time by `OPERATOR` (an address fixed at construction) via the same two calls, passing `Operator` -- no new Router deployment needed. Launches at 0% -- not yet decided -- unlike the other two, which launch nonzero.
 
-Both treasury addresses and both rates differ per deployment, not compiled constants -- including launching the DAO's side at 0% (a new Router) or Bleu/Trim's side at 0% (an `OPERATOR` call), and treasury addresses that aren't assumed to match across chains.
+`setFeeRateBps` rejects a rate at or above 100% alone as a sanity check, on top of the combined-rate cap below. Each role's own admin is looked up from the three admin immutables (`PROTOCOL_ADMIN`/`REVENUE_SHARE_ADMIN`/`OPERATOR`) -- those three stay separate named immutables, not array entries, so that security property keeps compiler-enforced immutability rather than just convention.
+
+All three treasuries and rates differ per deployment, not compiled constants -- including launching any one role at 0% (a setter call, no new Router needed for any of the three), and treasury addresses that aren't assumed to match across chains.
+
+Nothing bounds any one rate alone against the other two sharing the same `feeBps` budget. `setFeeRateBps`, for whichever role it's called with, and the constructor itself, additionally require the sum of all three roles' rates to stay below `PM_BPS` (100%) -- `PortfolioManagerSwapCombinedFeeRateTooHigh` otherwise. Without this, the three rates reaching or exceeding 100% of `feeBps` would underflow `netBps` in the exact-out path and revert every exact-out swap for the strategy.
 
 Rates use `PM_BPS = 1e9` for 100%, despite the `Bps` suffix. One conventional basis point equals `100_000` in this scale.
-The DAO's launch rate matches the boundary cited by [1IP-103](https://gov.1inch.network/t/fast-track-1ip-103-aqua-launch-framework-aqua-interface-authorization-protocol-fee-activation/979); 1/6 isn't exactly representable at `PM_BPS` scale, so the deployed rate (`166_666_667`) is rounded to the nearest unit, not an exact 1/6.
+The DAO's launch rate matches the boundary cited by [1IP-103](https://gov.1inch.network/t/fast-track-1ip-103-aqua-launch-framework-aqua-interface-authorization-protocol-fee-activation/979); 1/6 isn't exactly representable at `PM_BPS` scale, so the deployed rate (`166_666_667`) is rounded to the nearest unit, not an exact 1/6. The revenue share's launch rate (`16_666_667`) is 1/60, rounded the same way.
 
-For exact-in, the curve prices input after both cuts.
-For exact-out, the instruction adds both fees after computing the curve's required input.
+For exact-in, the curve prices input after all three cuts.
+For exact-out, the instruction adds all three fees after computing the curve's required input.
 The contract attempts each transfer independently, without requiring it to succeed. A failed transfer emits `ProtocolFeeSkipped` for that recipient only, and the swap continues.
-Quotes compute the amounts but skip both transfers.
+Quotes compute the amounts but skip all three transfers.
 
 ## Rounding and limits
 

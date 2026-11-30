@@ -25,7 +25,7 @@ import {FixedPointMath} from "./utils/FixedPointMath.sol";
 ///      Members reference a token and a feed by registry index (BLEUDEV-412/ADR-0018) --
 ///      TOKEN_REGISTRY/FEED_REGISTRY are immutables so every helper below can resolve one
 ///      directly instead of carrying it as a parameter through the whole call chain.
-///      The DAO fee transfer is inside this opcode so programs cannot omit a separate fee instruction.
+///      All three fee transfers are inside this opcode so programs cannot omit a separate fee instruction.
 ///      Collection remains best-effort. Fee inheritance supplies the Aqua reference, scale, and skipped-fee event.
 ///      See docs/PRICING.md for formulas and units.
 abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
@@ -40,23 +40,22 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     PortfolioManagerTokenRegistry private immutable TOKEN_REGISTRY;
     PortfolioManagerFeedRegistry private immutable FEED_REGISTRY;
 
-    /// @notice 1inch DAO's treasury for this deployment. Set at construction, not compiled in --
-    ///         can differ per chain, and a key rotation needs a new Router either way. Only
-    ///         1inch's governance can change this today, by deploying a new Router -- there is no
-    ///         setter, matching Kene's ask that 1inch's own fee stay outside Bleu's control.
-    address public immutable PROTOCOL_TREASURY;
-    /// @notice DAO's share of the LP fee, PM_BPS-scaled (1e9 = 100%). Same reasoning as PROTOCOL_TREASURY.
-    uint32 public immutable PROTOCOL_FEE_RATE_BPS;
-
-    /// @notice The only address that may call `setOperatorTreasury`/`setOperatorFeeRateBps` below.
-    ///         Set at construction; Bleu/Trim's own operational key.
+    /// @notice 1inch's own operational key for the DAO's protocol fee.
+    address public immutable PROTOCOL_ADMIN;
+    /// @notice Bleu/Trim's own operational key for their operator fee.
     address public immutable OPERATOR;
-    /// @notice Bleu/Trim's own treasury for this deployment. Mutable by OPERATOR, unlike
-    ///         PROTOCOL_TREASURY -- this is Bleu's own fee, independent of 1inch's.
-    address public operatorTreasury;
-    /// @notice Bleu/Trim's own share of the LP fee, PM_BPS-scaled. Mutable by OPERATOR, unlike
-    ///         PROTOCOL_FEE_RATE_BPS.
-    uint32 public operatorFeeRateBps;
+    /// @notice 1inch's own operational key for their revenue-share fee -- a separate immutable
+    ///         from PROTOCOL_ADMIN so 1inch can use different wallets for each cut if they choose;
+    ///         nothing here requires them to be the same.
+    address public immutable REVENUE_SHARE_ADMIN;
+
+    /// @notice Treasury and PM_BPS-scaled rate for each of the three cuts carved out of the LP's
+    ///         own `feeBps`, indexed by FeeRole. Mutable one slot at a time, only by that slot's
+    ///         own admin (see `_adminFor`) via `setFeeTreasury`/`setFeeRateBps` -- no new Router
+    ///         deployment needed for any of the three. The three admin addresses above stay
+    ///         separate named immutables rather than living in this array, so that security
+    ///         property keeps compiler-enforced immutability instead of just convention.
+    FeeSlice[3] public fees;
 
     constructor(
         address aqua,
@@ -64,51 +63,102 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         address sequencerUptimeFeed,
         address tokenRegistry,
         address feedRegistry,
-        address protocolTreasury,
-        address operatorTreasury_,
+        address protocolAdmin,
         address operator,
-        uint32 protocolFeeRateBps,
-        uint32 operatorFeeRateBps_
+        address revenueShareAdmin,
+        FeeSlice[3] memory initialFees
     ) Fee(aqua) {
         require(
             aqua != address(0) && strategyValidator != address(0) && sequencerUptimeFeed != address(0)
-                && tokenRegistry != address(0) && feedRegistry != address(0) && protocolTreasury != address(0)
-                && operatorTreasury_ != address(0) && operator != address(0),
+                && tokenRegistry != address(0) && feedRegistry != address(0) && protocolAdmin != address(0)
+                && operator != address(0) && revenueShareAdmin != address(0)
+                && initialFees[uint256(FeeRole.Protocol)].treasury != address(0)
+                && initialFees[uint256(FeeRole.RevenueShare)].treasury != address(0)
+                && initialFees[uint256(FeeRole.Operator)].treasury != address(0),
             PortfolioManagerSwapZeroAddressDependency()
         );
         STRATEGY_VALIDATOR = IPortfolioManagerStrategyValidator(strategyValidator);
         SEQUENCER_UPTIME_FEED = AggregatorV3Interface(sequencerUptimeFeed);
         TOKEN_REGISTRY = PortfolioManagerTokenRegistry(tokenRegistry);
         FEED_REGISTRY = PortfolioManagerFeedRegistry(feedRegistry);
-        PROTOCOL_TREASURY = protocolTreasury;
-        PROTOCOL_FEE_RATE_BPS = protocolFeeRateBps;
+        PROTOCOL_ADMIN = protocolAdmin;
         OPERATOR = operator;
-        operatorTreasury = operatorTreasury_;
-        operatorFeeRateBps = operatorFeeRateBps_;
+        REVENUE_SHARE_ADMIN = revenueShareAdmin;
+        fees[0] = initialFees[0];
+        fees[1] = initialFees[1];
+        fees[2] = initialFees[2];
+        _requireFeesBelowCap(initialFees);
     }
 
-    /// @notice Lets OPERATOR redirect Bleu/Trim's own fee to a new treasury, without a new
-    ///         Router deployment. Does not affect PROTOCOL_TREASURY.
-    function setOperatorTreasury(address newOperatorTreasury) external {
-        require(msg.sender == OPERATOR, PortfolioManagerSwapOnlyOperator());
-        require(newOperatorTreasury != address(0), PortfolioManagerSwapZeroAddressDependency());
-        emit OperatorTreasuryUpdated(operatorTreasury, newOperatorTreasury);
-        operatorTreasury = newOperatorTreasury;
+    /// @dev Which admin controls one FeeRole's slot.
+    function _adminFor(FeeRole role) private view returns (address) {
+        if (role == FeeRole.Protocol) return PROTOCOL_ADMIN;
+        if (role == FeeRole.RevenueShare) return REVENUE_SHARE_ADMIN;
+        return OPERATOR;
     }
 
-    /// @notice Lets OPERATOR change Bleu/Trim's own fee rate, without a new Router deployment.
-    ///         Does not affect PROTOCOL_FEE_RATE_BPS.
-    /// @dev Bounded below 100% as a sanity check against a fat-fingered rate -- does not by
-    ///      itself guarantee protocolBps + operatorBps stays below feeBps for every swap, since that also
-    ///      depends on the DAO's independently-set rate and each swap's own feeBps.
-    function setOperatorFeeRateBps(uint32 newOperatorFeeRateBps) external {
-        require(msg.sender == OPERATOR, PortfolioManagerSwapOnlyOperator());
-        require(
-            newOperatorFeeRateBps < PortfolioManagerArgsCodec.PM_BPS,
-            PortfolioManagerSwapFeeRateTooHigh(newOperatorFeeRateBps)
-        );
-        emit OperatorFeeRateUpdated(operatorFeeRateBps, newOperatorFeeRateBps);
-        operatorFeeRateBps = newOperatorFeeRateBps;
+    /// @dev Shared cap: the three rates must stay below feeBps's PM_BPS budget, or exact-out
+    ///      underflows netBps. Called from the constructor and setFeeRateBps.
+    function _requireFeesBelowCap(FeeSlice[3] memory candidateFees) private pure {
+        uint256 combinedBps = uint256(candidateFees[0].rateBps) + candidateFees[1].rateBps + candidateFees[2].rateBps;
+        require(combinedBps < PortfolioManagerArgsCodec.PM_BPS, PortfolioManagerSwapCombinedFeeRateTooHigh(combinedBps));
+    }
+
+    /// @notice Lets a FeeRole's own admin redirect its treasury, without a new Router deployment.
+    ///         Never affects the other two roles.
+    function setFeeTreasury(FeeRole role, address newTreasury) external {
+        require(msg.sender == _adminFor(role), PortfolioManagerSwapOnlyFeeAdmin(role));
+        require(newTreasury != address(0), PortfolioManagerSwapZeroAddressDependency());
+        emit FeeTreasuryUpdated(role, fees[uint256(role)].treasury, newTreasury);
+        fees[uint256(role)].treasury = newTreasury;
+    }
+
+    /// @notice Lets a FeeRole's own admin change its rate, without a new Router deployment.
+    /// @dev Bounded below 100% alone (a fat-fingered-rate sanity check), and below feeBps's
+    ///      budget combined with the other two roles' current rates.
+    function setFeeRateBps(FeeRole role, uint32 newRateBps) external {
+        require(msg.sender == _adminFor(role), PortfolioManagerSwapOnlyFeeAdmin(role));
+        require(newRateBps < PortfolioManagerArgsCodec.PM_BPS, PortfolioManagerSwapFeeRateTooHigh(newRateBps));
+        FeeSlice[3] memory candidateFees;
+        candidateFees[0] = fees[0];
+        candidateFees[1] = fees[1];
+        candidateFees[2] = fees[2];
+        candidateFees[uint256(role)].rateBps = newRateBps;
+        _requireFeesBelowCap(candidateFees);
+        emit FeeRateUpdated(role, fees[uint256(role)].rateBps, newRateBps);
+        fees[uint256(role)].rateBps = newRateBps;
+    }
+
+    /// @notice 1inch DAO's treasury for this deployment. Mutable by PROTOCOL_ADMIN.
+    function protocolTreasury() external view returns (address) {
+        return fees[uint256(FeeRole.Protocol)].treasury;
+    }
+
+    /// @notice DAO's share of the LP fee, PM_BPS-scaled (1e9 = 100%). Mutable by PROTOCOL_ADMIN.
+    function protocolFeeRateBps() external view returns (uint32) {
+        return fees[uint256(FeeRole.Protocol)].rateBps;
+    }
+
+    /// @notice Bleu/Trim's own treasury for this deployment. Mutable by OPERATOR.
+    function operatorTreasury() external view returns (address) {
+        return fees[uint256(FeeRole.Operator)].treasury;
+    }
+
+    /// @notice Bleu/Trim's own share of the LP fee, PM_BPS-scaled. Mutable by OPERATOR.
+    function operatorFeeRateBps() external view returns (uint32) {
+        return fees[uint256(FeeRole.Operator)].rateBps;
+    }
+
+    /// @notice 1inch's revenue-share treasury. Mutable by REVENUE_SHARE_ADMIN, tracked separately
+    ///         from protocolTreasury even though both currently pay the same address.
+    function revenueShareTreasury() external view returns (address) {
+        return fees[uint256(FeeRole.RevenueShare)].treasury;
+    }
+
+    /// @notice 1inch's revenue-share rate, PM_BPS-scaled, on top of -- not instead of -- the
+    ///         protocol fee. Mutable by REVENUE_SHARE_ADMIN.
+    function revenueShareRateBps() external view returns (uint32) {
+        return fees[uint256(FeeRole.RevenueShare)].rateBps;
     }
 
     /// @param args Group configuration, LP fee, and deviation limit encoded by PortfolioManagerArgsCodec.
@@ -147,16 +197,15 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
             uint256 tokenOutWalletBalance
         ) = _buildQuote(groups[groupInIdx], memberInIdx, groups[groupOutIdx], memberOutIdx, ctx.query.maker, feeBps);
 
-        uint256 protocolAmount;
-        uint256 operatorAmount;
+        uint256[3] memory amounts;
         if (ctx.query.isExactIn) {
             require(ctx.swap.amountOut == 0, PortfolioManagerSwapRecomputeDetected());
-            (ctx.swap.amountOut, protocolAmount, operatorAmount) = _priceExactIn(
+            (ctx.swap.amountOut, amounts) = _priceExactIn(
                 quote, rawIn, rawOut, tokenInDecimals, tokenOutDecimals, ctx.swap.amountIn, feeBps, maxDeviationBps
             );
         } else {
             require(ctx.swap.amountIn == 0, PortfolioManagerSwapRecomputeDetected());
-            (ctx.swap.amountIn, protocolAmount, operatorAmount) = _priceExactOut(
+            (ctx.swap.amountIn, amounts) = _priceExactOut(
                 quote, rawIn, rawOut, tokenInDecimals, tokenOutDecimals, ctx.swap.amountOut, feeBps, maxDeviationBps
             );
         }
@@ -177,27 +226,18 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         );
 
         // Preserve swap availability when fee collection fails, matching Fee.sol (OpenZeppelin M-09, Theori #10).
-        // Quotes skip the transfer. The DAO's 1/6 cut and Bleu/Trim's own 1/10 cut are computed
-        // independently of each other (not split from one combined amount) and pulled
-        // independently, so one recipient's failure never blocks the other or the swap.
+        // Quotes skip the transfer. Each cut is pulled independently in FeeRole order (protocol,
+        // revenue share, operator) so one recipient's failed pull never blocks the others or the
+        // swap; a partially-authorized maker pays the earlier recipients and the rest are skipped,
+        // not pro-rated.
         if (!ctx.vm.isStaticContext) {
-            if (protocolAmount != 0) {
-                try _AQUA.pull(
-                    ctx.query.maker, ctx.query.orderHash, ctx.query.tokenIn, protocolAmount, PROTOCOL_TREASURY
-                ) {
-                    ctx.swap.amountNetPulled += protocolAmount;
+            for (uint256 i = 0; i < 3; i++) {
+                if (amounts[i] == 0) continue;
+                address treasury = fees[i].treasury;
+                try _AQUA.pull(ctx.query.maker, ctx.query.orderHash, ctx.query.tokenIn, amounts[i], treasury) {
+                    ctx.swap.amountNetPulled += amounts[i];
                 } catch {
-                    emit ProtocolFeeSkipped(ctx.query.orderHash, ctx.query.tokenIn, PROTOCOL_TREASURY, protocolAmount);
-                }
-            }
-
-            if (operatorAmount != 0) {
-                try _AQUA.pull(
-                    ctx.query.maker, ctx.query.orderHash, ctx.query.tokenIn, operatorAmount, operatorTreasury
-                ) {
-                    ctx.swap.amountNetPulled += operatorAmount;
-                } catch {
-                    emit ProtocolFeeSkipped(ctx.query.orderHash, ctx.query.tokenIn, operatorTreasury, operatorAmount);
+                    emit ProtocolFeeSkipped(ctx.query.orderHash, ctx.query.tokenIn, treasury, amounts[i]);
                 }
             }
         }
@@ -256,18 +296,20 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         uint256 fullAmountIn,
         uint32 feeBps,
         uint32 maxDeviationBps
-    ) private view returns (uint256 amountOut, uint256 protocolAmount, uint256 operatorAmount) {
+    ) private view returns (uint256 amountOut, uint256[3] memory amounts) {
         uint256 tokenInPriceWad = OracleAdapter.roundPrice(rawIn, OracleAdapter.Rounding.Down);
         uint256 tokenOutPriceWad = OracleAdapter.roundPrice(rawOut, OracleAdapter.Rounding.Up);
         uint256 tokenInUnit = FixedPointMath.scaleDown(1, 0, tokenInDecimals);
         uint256 tokenOutUnit = FixedPointMath.scaleDown(1, 0, tokenOutDecimals);
 
-        // Price after both cuts; the caller keeps the full input for SwapVM settlement.
-        uint32 protocolBps = PortfolioManagerFee.shareBps(feeBps, PROTOCOL_FEE_RATE_BPS);
-        uint32 operatorBps = PortfolioManagerFee.shareBps(feeBps, operatorFeeRateBps);
-        protocolAmount = FixedPointMath.mulDivDown(fullAmountIn, protocolBps, FEE_BPS);
-        operatorAmount = FixedPointMath.mulDivDown(fullAmountIn, operatorBps, FEE_BPS);
-        uint256 netAmountIn = fullAmountIn - protocolAmount - operatorAmount;
+        // Price after all three cuts; the caller keeps the full input for SwapVM settlement.
+        uint256 totalFeeAmount;
+        for (uint256 i = 0; i < 3; i++) {
+            uint32 bps = PortfolioManagerFee.shareBps(feeBps, fees[i].rateBps);
+            amounts[i] = FixedPointMath.mulDivDown(fullAmountIn, bps, FEE_BPS);
+            totalFeeAmount += amounts[i];
+        }
+        uint256 netAmountIn = fullAmountIn - totalFeeAmount;
 
         uint256 curveAmountInValueWad = FixedPointMath.mulDivDown(netAmountIn, tokenInPriceWad, tokenInUnit);
         uint256 curveAmountOutValueWad = PortfolioManagerPricing.exactIn(quote, curveAmountInValueWad);
@@ -289,25 +331,34 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         uint256 amountOut,
         uint32 feeBps,
         uint32 maxDeviationBps
-    ) private view returns (uint256 amountIn, uint256 protocolAmount, uint256 operatorAmount) {
+    ) private view returns (uint256 amountIn, uint256[3] memory amounts) {
         uint256 tokenInPriceWad = OracleAdapter.roundPrice(rawIn, OracleAdapter.Rounding.Down);
         uint256 tokenOutPriceWad = OracleAdapter.roundPrice(rawOut, OracleAdapter.Rounding.Up);
         uint256 tokenInUnit = FixedPointMath.scaleDown(1, 0, tokenInDecimals);
         uint256 tokenOutUnit = FixedPointMath.scaleDown(1, 0, tokenOutDecimals);
 
-        // The curve includes the LP fee. Add both independent cuts to its required input.
+        // The curve includes the LP fee. Add all three independent cuts to its required input.
         uint256 curveAmountOutValueWad = FixedPointMath.mulDivUp(amountOut, tokenOutPriceWad, tokenOutUnit);
         uint256 curveAmountInValueWad = PortfolioManagerPricing.exactOut(quote, curveAmountOutValueWad);
         if (maxDeviationBps != 0) {
             _requireWithinDeviationStep(quote, curveAmountInValueWad, curveAmountOutValueWad, maxDeviationBps);
         }
         uint256 cleanAmountIn = FixedPointMath.mulDivUp(curveAmountInValueWad, tokenInUnit, tokenInPriceWad);
-        uint32 protocolBps = PortfolioManagerFee.shareBps(feeBps, PROTOCOL_FEE_RATE_BPS);
-        uint32 operatorBps = PortfolioManagerFee.shareBps(feeBps, operatorFeeRateBps);
-        uint256 netBps = FEE_BPS - protocolBps - operatorBps;
-        protocolAmount = FixedPointMath.mulDivDown(cleanAmountIn, protocolBps, netBps);
-        operatorAmount = FixedPointMath.mulDivDown(cleanAmountIn, operatorBps, netBps);
-        amountIn = cleanAmountIn + protocolAmount + operatorAmount;
+
+        uint32[3] memory bpsPerRole;
+        uint256 totalBps;
+        for (uint256 i = 0; i < 3; i++) {
+            bpsPerRole[i] = PortfolioManagerFee.shareBps(feeBps, fees[i].rateBps);
+            totalBps += bpsPerRole[i];
+        }
+        uint256 netBps = FEE_BPS - totalBps;
+
+        uint256 totalFeeAmount;
+        for (uint256 i = 0; i < 3; i++) {
+            amounts[i] = FixedPointMath.mulDivDown(cleanAmountIn, bpsPerRole[i], netBps);
+            totalFeeAmount += amounts[i];
+        }
+        amountIn = cleanAmountIn + totalFeeAmount;
     }
 
     /// @dev ADR-0016: caps how far this trade itself moves the pair, not the pair's starting
