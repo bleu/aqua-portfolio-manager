@@ -11,3 +11,62 @@ body {
   background-attachment: fixed;
   color: #f3f4f6;
 }
+
+/* Landing page motion (Figma annotations on frame "Landing page", node 1196:13320).
+   Everything lives under "no-preference", so reduced motion gets the final static state, and
+   nothing is hidden unless an animation is actually going to reveal it. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes landing-fade {
+    from { opacity: 0; }
+  }
+  @keyframes landing-rise {
+    from { opacity: 0; translate: 0 var(--rise, 8px); }
+  }
+  @keyframes landing-headline {
+    from { opacity: 0; translate: 0 16px; clip-path: inset(0 -10% 100% -10%); }
+    to { clip-path: inset(-20% -10% -20% -10%); }
+  }
+  @keyframes landing-draw {
+    from { clip-path: inset(-100% 100% -100% 0); }
+    to { clip-path: inset(-100% 0 -100% 0); }
+  }
+  @keyframes landing-pop {
+    from { opacity: 0; scale: 0.7; }
+    70% { opacity: 1; scale: 1.08; }
+  }
+  @keyframes landing-card-in {
+    from { opacity: 0; translate: 24px 28px; rotate: 4deg; }
+  }
+  @keyframes landing-float {
+    50% { translate: 0 -8px; rotate: 1.5deg; }
+  }
+  @keyframes landing-bubble {
+    0% { opacity: 0; translate: 0 14px; scale: 0.85; }
+    20% { opacity: 1; }
+    75% { opacity: 0.8; translate: 4px -10px; }
+    100% { opacity: 0; translate: -2px -20px; scale: 1.05; }
+  }
+  @keyframes landing-from-right {
+    from { opacity: 0; translate: 16px 0; }
+  }
+
+  .landing-fade { animation: landing-fade 400ms ease-out var(--delay, 0ms) backwards; }
+  .landing-rise { animation: landing-rise 350ms ease-out var(--delay, 0ms) backwards; }
+  .landing-headline { animation: landing-headline 550ms ease-out var(--delay, 0ms) backwards; }
+  .landing-draw { animation: landing-draw var(--duration, 700ms) ease-in-out var(--delay, 0ms) backwards; }
+  .landing-pop { animation: landing-pop 300ms ease-out var(--delay, 0ms) backwards; }
+  path.landing-pop { transform-box: fill-box; transform-origin: center; }
+  .landing-card-in { animation: landing-card-in 700ms ease-out var(--delay, 0ms) backwards; }
+  .landing-float { animation: landing-float var(--cycle, 7s) ease-in-out var(--delay, 0ms) infinite; }
+  .landing-bubble { animation: landing-bubble var(--cycle, 6s) ease-in-out var(--delay, 0ms) infinite; transform-box: fill-box; transform-origin: center; }
+  .landing-from-right { animation: landing-from-right 600ms ease-out var(--delay, 0ms) backwards; }
+
+  /* Scroll reveals: held on the first frame until the section enters the viewport. */
+  [data-inview="false"] :is(.landing-fade, .landing-rise, .landing-draw, .landing-pop, .landing-from-right) {
+    animation-play-state: paused;
+  }
+  /* Ambient loops stop while offscreen. */
+  [data-visible="false"] :is(.landing-float, .landing-bubble) {
+    animation-play-state: paused;
+  }
+}
