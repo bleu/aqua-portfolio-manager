@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { GUTTER } from "./LandingChrome";
 import { FAQ } from "./faq";
+import { Reveal } from "./motion";
 import { cn } from "@/lib/cn";
 
 export function FaqSection() {
@@ -10,15 +11,15 @@ export function FaqSection() {
   const baseId = useId();
 
   return (
-    <section className={`flex flex-col items-start justify-between gap-10 lg:flex-row lg:items-center ${GUTTER}`}>
-      <div className="flex flex-col gap-6">
-        <img src="/landing/faq-bubble.svg" alt="" className="h-[69px] w-24" />
+    <section className={`flex flex-col items-start justify-between gap-10 lg:flex-row lg:items-start ${GUTTER}`}>
+      <Reveal className="flex flex-col gap-6 lg:motion-safe:sticky lg:top-12">
+        <img src="/landing/faq-bubble.svg" alt="" className="landing-draw h-[69px] w-24" />
         <h2 className="font-display text-[clamp(36px,2vw+20px,52px)] font-normal leading-[1.24] text-ink-primary">
           Fair
           <br />
           questions.
         </h2>
-      </div>
+      </Reveal>
 
       <div className="w-full border-t border-[#292c30] lg:w-[662px]">
         {FAQ.map((item, i) => {
@@ -54,25 +55,42 @@ export function FaqSection() {
                       {item.question}
                     </span>
                   </span>
-                  <img
-                    src={isOpen ? "/landing/faq-close.svg" : "/landing/faq-chevron.svg"}
-                    alt=""
-                    className="size-8 shrink-0"
-                  />
+                  <span className="relative size-8 shrink-0">
+                    {(["chevron", "close"] as const).map((icon) => (
+                      <img
+                        key={icon}
+                        src={`/landing/faq-${icon}.svg`}
+                        alt=""
+                        className={cn(
+                          "absolute inset-0 size-8 motion-safe:transition-[opacity,rotate] motion-safe:duration-300",
+                          (icon === "close") === isOpen ? "rotate-0 opacity-100" : "opacity-0",
+                          icon === "close" && !isOpen && "-rotate-90",
+                          icon === "chevron" && isOpen && "rotate-90",
+                        )}
+                      />
+                    ))}
+                  </span>
                 </button>
               </h3>
-              {isOpen && (
-                <div
-                  id={panelId}
-                  role="region"
-                  aria-labelledby={buttonId}
-                  className="mt-6 flex flex-col gap-4 pl-10 text-base sm:pl-[67px] sm:text-lg leading-normal text-ink-secondary"
-                >
-                  {item.answer.map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
-                  ))}
+              {/* Always rendered so the height can animate; `inert` keeps closed answers out of reach. */}
+              <div
+                id={panelId}
+                role="region"
+                aria-labelledby={buttonId}
+                inert={!isOpen}
+                className={cn(
+                  "grid motion-safe:transition-[grid-template-rows,opacity,visibility] motion-safe:[transition-duration:320ms,180ms,320ms]",
+                  isOpen ? "visible grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0",
+                )}
+              >
+                <div className="overflow-hidden">
+                  <div className="flex flex-col gap-4 pl-10 pt-6 text-base leading-normal text-ink-secondary sm:pl-[67px] sm:text-lg">
+                    {item.answer.map((paragraph) => (
+                      <p key={paragraph}>{paragraph}</p>
+                    ))}
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
           );
         })}

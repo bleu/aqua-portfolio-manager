@@ -15,7 +15,7 @@ export function LinkButton({ variant = "ghost", external, icon, className, child
   return (
     <a
       className={cn(
-        "inline-flex h-12 items-center justify-center gap-2 rounded-full px-[18px] text-[15px] text-[#0a0c16] transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface-card",
+        "group/link inline-flex h-12 items-center justify-center gap-2 rounded-full px-[18px] text-[15px] text-[#0a0c16] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface-card",
         variant === "ghost" && "font-bold",
         variant === "outline" && "border border-[#292c30] font-[590]",
         className,
@@ -23,8 +23,26 @@ export function LinkButton({ variant = "ghost", external, icon, className, child
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       {...rest}
     >
-      {children}
-      {iconName && <img src={`/landing/${iconName}.svg`} alt="" className="size-6" />}
+      <span
+        className={cn(
+          iconName === "arrow-up-right" &&
+            "bg-gradient-to-r from-current to-current bg-[length:0%_1px] bg-left-bottom bg-no-repeat motion-safe:transition-[background-size] motion-safe:duration-200 group-hover/link:bg-[length:100%_1px] group-focus-visible/link:bg-[length:100%_1px]",
+        )}
+      >
+        {children}
+      </span>
+      {iconName && (
+        <img
+          src={`/landing/${iconName}.svg`}
+          alt=""
+          className={cn(
+            "size-6 motion-safe:transition-transform motion-safe:duration-200",
+            iconName === "arrow-down"
+              ? "motion-safe:group-hover/link:translate-y-[3px]"
+              : "motion-safe:group-hover/link:-translate-y-[3px] motion-safe:group-hover/link:translate-x-[3px] motion-safe:group-focus-visible/link:-translate-y-[3px] motion-safe:group-focus-visible/link:translate-x-[3px]",
+          )}
+        />
+      )}
     </a>
   );
 }

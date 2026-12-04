@@ -22,7 +22,7 @@ export function ConnectSafePage({ onConnectSafe, isConnecting, connectError }: C
   return (
     <div className="relative flex min-h-screen flex-col gap-[100px] overflow-x-clip">
       <img
-        src="/landing-page-bg.png"
+        src="/landing-page-bg.webp"
         alt=""
         className="pointer-events-none absolute inset-0 -z-10 size-full max-w-none object-cover"
       />

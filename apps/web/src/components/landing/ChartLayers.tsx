@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { cn } from "@/lib/cn";
 
 type Layer = {
   file: string;
@@ -34,6 +35,9 @@ function layersFor(set: 1 | 2): Layer[] {
   ];
 }
 
+/** Curves draw after the target lines have appeared. */
+const DRAW = { "--delay": "400ms", "--duration": "1200ms" } as CSSProperties;
+
 export type ChartLayersProps = {
   /** 1 = the hero card's chart, 2 = the "how it works" card's chart (different line bleed). */
   set: 1 | 2;
@@ -48,7 +52,15 @@ export function ChartLayers({ set, height }: ChartLayersProps) {
         const box: CSSProperties = { top: `${layer.top}%`, bottom: `${layer.bottom}%`, left: 0, right: 0 };
         const src = `/landing/chart${set}-${layer.file}.svg`;
         return (
-          <div key={i} className="absolute" style={box}>
+          <div
+            key={i}
+            className={cn(
+              "absolute",
+              set === 2 && layer.file.startsWith("target") && "landing-fade",
+              set === 2 && /^(line|area)/.test(layer.file) && "landing-draw",
+            )}
+            style={{ ...box, ...(set === 2 && /^(line|area)/.test(layer.file) ? DRAW : {}) }}
+          >
             {layer.flush ? (
               <img src={src} alt="" className="absolute inset-0 block size-full max-w-none" />
             ) : (

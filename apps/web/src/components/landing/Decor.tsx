@@ -36,17 +36,18 @@ export type TiltedProps = {
   size: { width: number; height?: number };
   transform?: CSSProperties["transform"];
   className?: string;
+  style?: CSSProperties;
   children: React.ReactNode;
 };
 
 /** Same placement as `Decor`, for live content (cards) instead of an image. */
-export function Tilted({ wrapper, size, transform, className, children }: TiltedProps) {
+export function Tilted({ wrapper, size, transform, className, style, children }: TiltedProps) {
   return (
     <div
       className="absolute flex items-center justify-center"
       style={{ left: wrapper.left, right: wrapper.right, top: wrapper.top, width: wrapper.width, height: wrapper.height }}
     >
-      <div className={cn("flex-none", className)} style={{ width: size.width, height: size.height, transform }}>
+      <div className={cn("flex-none", className)} style={{ width: size.width, height: size.height, transform, ...style }}>
         {children}
       </div>
     </div>

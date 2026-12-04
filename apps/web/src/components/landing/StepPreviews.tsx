@@ -1,6 +1,7 @@
 import { AllocationChartCard, StatsCard } from "./MockCards";
 import { Decor, Tilted } from "./Decor";
 import { cn } from "@/lib/cn";
+import { timing } from "./motion";
 
 /* The four product previews of "How it works". Each one is laid out on Figma's 818 x 443 card,
  * so its coordinates are in px from the card's top-left corner. Figures are examples. */
@@ -18,17 +19,19 @@ export function BasketsPreview() {
         wrapper={{ left: 364, top: 52, width: 400.99, height: 466.694 }}
         size={{ width: 334, height: 415 }}
         transform="rotate(10deg)"
-        className="rounded-[20px] shadow-[4px_0px_10px_2px_rgba(0,0,0,0.25)]"
+        className="landing-rise rounded-[20px] shadow-[4px_0px_10px_2px_rgba(0,0,0,0.25)]"
+        style={timing(160)}
       >
-        <img src="/landing/steps/baskets-add-tokens.png" alt="" className="size-full rounded-[20px] object-cover" />
+        <img loading="lazy" decoding="async" src="/landing/steps/baskets-add-tokens.webp" alt="" className="size-full rounded-[20px] object-cover" />
       </Tilted>
       <Tilted
         wrapper={{ left: 54, top: 52, width: 401.163, height: 467.679 }}
         size={{ width: 334, height: 416 }}
         transform="rotate(-10deg)"
-        className="rounded-[20px] shadow-[0px_4px_10px_2px_rgba(0,0,0,0.25)]"
+        className="landing-rise rounded-[20px] shadow-[0px_4px_10px_2px_rgba(0,0,0,0.25)]"
+        style={timing(0)}
       >
-        <img src="/landing/steps/baskets-create.png" alt="" className="size-full rounded-[20px] object-cover" />
+        <img loading="lazy" decoding="async" src="/landing/steps/baskets-create.webp" alt="" className="size-full rounded-[20px] object-cover" />
       </Tilted>
     </>
   );
@@ -37,20 +40,22 @@ export function BasketsPreview() {
 export function TargetsPreview() {
   return (
     <>
-      <img
-        src="/landing/steps/targets-panel.png"
+      <img loading="lazy" decoding="async"
+        src="/landing/steps/targets-panel.webp"
         alt=""
-        className="absolute left-[calc(50%-0.5px)] top-[100px] h-[381px] w-[593px] -translate-x-1/2 rounded-[24px] object-cover shadow-[2px_4px_10px_2px_rgba(0,0,0,0.25)]"
+        className="landing-rise absolute left-[calc(50%-0.5px)] top-[100px] h-[381px] w-[593px] -translate-x-1/2 rounded-[24px] object-cover shadow-[2px_4px_10px_2px_rgba(0,0,0,0.25)]"
       />
-      <img
+      <img loading="lazy" decoding="async"
         src="/landing/steps/targets-stables.png"
         alt=""
-        className="absolute left-[102px] top-[208px] h-[83px] w-[614px] rounded-[20px] object-cover shadow-[2px_2px_10px_1px_rgba(0,0,0,0.25)]"
+        style={timing(180)}
+        className="landing-rise absolute left-[102px] top-[208px] h-[83px] w-[614px] rounded-[20px] object-cover shadow-[2px_2px_10px_1px_rgba(0,0,0,0.25)]"
       />
-      <img
+      <img loading="lazy" decoding="async"
         src="/landing/steps/targets-majors.png"
         alt=""
-        className="absolute left-[102px] top-[301px] h-[83px] w-[614px] rounded-[20px] object-cover shadow-[2px_2px_10px_1px_rgba(0,0,0,0.25)]"
+        style={timing(320)}
+        className="landing-rise absolute left-[102px] top-[301px] h-[83px] w-[614px] rounded-[20px] object-cover shadow-[2px_2px_10px_1px_rgba(0,0,0,0.25)]"
       />
     </>
   );
@@ -75,8 +80,8 @@ function LimitCard({ title, description, options, selected, texture }: LimitCard
       }}
     >
       <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[30px]">
-        <img
-          src="/landing/steps/limits-card-texture.png"
+        <img loading="lazy" decoding="async"
+          src="/landing/steps/limits-card-texture.webp"
           alt=""
           className="absolute h-[338.9%] max-w-none"
           style={{ width: "100%", ...(texture === "fee" ? { left: "-0.08%", top: "-0.16%" } : { left: "0.04%", top: "-22.79%" }) }}
@@ -94,8 +99,9 @@ function LimitCard({ title, description, options, selected, texture }: LimitCard
                 key={option}
                 className={cn(
                   "font-inter flex h-12 w-[63px] items-center justify-center rounded-[30px] border px-3 py-2 text-base leading-6 text-[#f5f5f5]",
-                  i === selected ? "border-accent bg-surface-raised" : "border-[#292c30] bg-surface-card",
+                  i === selected ? "landing-pop border-accent bg-surface-raised" : "border-[#292c30] bg-surface-card",
                 )}
+                style={timing(texture === "fee" ? 500 : 350)}
               >
                 {option}
               </div>
@@ -119,6 +125,8 @@ export function LimitsPreview() {
         wrapper={{ left: 37, top: 190, width: 628.885, height: 218.193 }}
         size={{ width: 620 }}
         transform="rotate(-3deg)"
+        className="landing-rise"
+        style={timing(130)}
       >
         <LimitCard
           title="Fee tier"
@@ -132,6 +140,7 @@ export function LimitsPreview() {
         wrapper={{ left: 152, top: 36, width: 628.885, height: 218.193 }}
         size={{ width: 620 }}
         transform="rotate(3deg)"
+        className="landing-rise"
       >
         <LimitCard
           title="Price deviation limit"
@@ -155,7 +164,7 @@ export function RebalancePreview() {
         transform="scaleY(-1) rotate(34.39deg)"
       />
       <AllocationChartCard className="absolute left-[353.7px] top-[58.1px] rotate-[7.22deg]" />
-      <StatsCard className="absolute left-[51px] top-[100px]" />
+      <StatsCard className="landing-rise absolute left-[51px] top-[100px]" style={timing(1200)} />
     </>
   );
 }

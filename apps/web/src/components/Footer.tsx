@@ -3,7 +3,7 @@
  *  gap-[40px] apart. "BLEU" renders as its own logo graphic, not plain bold text.
  *
  *  The mountain silhouette is cropped straight from the full-page background's own bottom strip
- *  (apps/web/public/landing-page-bg.png) with a moderate contrast boost -- the source asset's own
+ *  (apps/web/public/landing-page-bg.webp) with a moderate contrast boost -- the source asset's own
  *  wave shapes are real, but at full-page scale they read as flat, indistinguishable from the
  *  surrounding near-black. Isolating and boosting just this strip keeps the rest of the page's
  *  subtlety intact while making the footer's own silhouette actually visible, matching the

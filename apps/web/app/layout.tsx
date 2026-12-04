@@ -15,7 +15,7 @@ import "./globals.css";
 // 400-900 range -- including 600 -- is already available through this one `weight` range, with no
 // separate entry needed per weight.
 const unbounded = localFont({
-  src: "./fonts/Unbounded-Variable.ttf",
+  src: "./fonts/Unbounded-Variable.woff2",
   weight: "400 900",
   variable: "--font-unbounded",
 });
