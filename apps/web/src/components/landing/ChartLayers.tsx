@@ -3,6 +3,10 @@ import { cn } from "@/lib/cn";
 
 type Layer = {
   file: string;
+  /** Which animation (if any) this layer gets on `set === 2`: grid lines never animate, target
+   *  lines fade in, and area/line layers draw in. Explicit instead of inferred from `file`'s
+   *  slug, so renaming a slug can't silently drop a layer's animation. */
+  kind: "grid" | "target" | "area" | "line";
   /** Figma insets as percentages of the chart box: top, bottom. Left and right are always 0. */
   top: number;
   bottom: number;
@@ -14,6 +18,7 @@ type Layer = {
 
 const GRID: Layer[] = [5.26, 27.63, 50, 72.37, 94.74].map((top) => ({
   file: "grid",
+  kind: "grid",
   top,
   bottom: 100 - top,
   bleed: "-0.5px 0",
@@ -26,12 +31,12 @@ function layersFor(set: 1 | 2): Layer[] {
       : { a: "-14.77% -0.37% -14.74% -0.37%", b: "-14.74% -0.37% -14.77% -0.37%" };
   return [
     ...GRID,
-    { file: "target-a", top: 35.26, bottom: 64.74, bleed: "-0.75px 0" },
-    { file: "target-b", top: 64.74, bottom: 35.26, bleed: "-0.75px 0" },
-    { file: "area-a", top: 34.07, bottom: 5.26, flush: true },
-    { file: "area-b", top: 60.58, bottom: 5.26, flush: true },
-    { file: "line-a", top: 34.07, bottom: 60.58, bleed: lineBleed.a },
-    { file: "line-b", top: 60.58, bottom: 34.07, bleed: lineBleed.b },
+    { file: "target-a", kind: "target", top: 35.26, bottom: 64.74, bleed: "-0.75px 0" },
+    { file: "target-b", kind: "target", top: 64.74, bottom: 35.26, bleed: "-0.75px 0" },
+    { file: "area-a", kind: "area", top: 34.07, bottom: 5.26, flush: true },
+    { file: "area-b", kind: "area", top: 60.58, bottom: 5.26, flush: true },
+    { file: "line-a", kind: "line", top: 34.07, bottom: 60.58, bleed: lineBleed.a },
+    { file: "line-b", kind: "line", top: 60.58, bottom: 34.07, bleed: lineBleed.b },
   ];
 }
 
@@ -51,15 +56,13 @@ export function ChartLayers({ set, height }: ChartLayersProps) {
       {layersFor(set).map((layer, i) => {
         const box: CSSProperties = { top: `${layer.top}%`, bottom: `${layer.bottom}%`, left: 0, right: 0 };
         const src = `/landing/chart${set}-${layer.file}.svg`;
+        const animates = set === 2 && (layer.kind === "target" || layer.kind === "area" || layer.kind === "line");
+        const draws = set === 2 && (layer.kind === "area" || layer.kind === "line");
         return (
           <div
             key={i}
-            className={cn(
-              "absolute",
-              set === 2 && layer.file.startsWith("target") && "landing-fade",
-              set === 2 && /^(line|area)/.test(layer.file) && "landing-draw",
-            )}
-            style={{ ...box, ...(set === 2 && /^(line|area)/.test(layer.file) ? DRAW : {}) }}
+            className={cn("absolute", animates && (layer.kind === "target" ? "landing-fade" : "landing-draw"))}
+            style={{ ...box, ...(draws ? DRAW : {}) }}
           >
             {layer.flush ? (
               <img src={src} alt="" className="absolute inset-0 block size-full max-w-none" />

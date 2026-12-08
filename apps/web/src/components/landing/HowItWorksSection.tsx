@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { GUTTER } from "./LandingChrome";
 import { HOW_IT_WORKS_ID } from "./HeroSection";
-import { Reveal, useMediaQuery } from "./motion";
+import { Reveal } from "./motion";
 import { BasketsPreview, LimitsPreview, RebalancePreview, TargetsPreview } from "./StepPreviews";
 import { cn } from "@/lib/cn";
 
@@ -153,10 +153,17 @@ function TabbedSteps() {
 }
 
 export function HowItWorksSection() {
-  const desktop = useMediaQuery("(min-width: 1024px)");
   return (
     <section id={HOW_IT_WORKS_ID} className={`scroll-mt-10 ${GUTTER}`}>
-      {desktop ? <TabbedSteps /> : <SequentialSteps />}
+      {/* Both layouts render on every load and only one is ever visible, so there's no
+       *  first-paint/hydration mismatch waiting on a JS media-query read (unlike a `matches`
+       *  state that defaults false until mount). */}
+      <div className="lg:hidden">
+        <SequentialSteps />
+      </div>
+      <div className="hidden lg:block">
+        <TabbedSteps />
+      </div>
     </section>
   );
 }

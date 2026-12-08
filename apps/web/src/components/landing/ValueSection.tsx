@@ -1,9 +1,9 @@
 import { Decor } from "./Decor";
 import { HeadingSparkles } from "./HeadingSparkles";
 import { GUTTER } from "./LandingChrome";
-import { AQUA_URL, DOCS_URL } from "./links";
+import { AQUA_URL, DOCS_URL } from "@/lib/links";
 import { LinkButton } from "./LinkButton";
-import { Reveal, timing } from "./motion";
+import { Reveal } from "./motion";
 
 const CARD =
   "relative flex min-h-[280px] flex-col justify-between gap-8 overflow-clip rounded-[20px] bg-gradient-to-b from-[#f0f9fa] to-accent p-8 text-surface-card sm:pr-24 2xl:pr-[200px] motion-safe:transition-transform motion-safe:duration-300 motion-safe:hover:-translate-y-1";

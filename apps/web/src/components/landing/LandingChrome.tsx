@@ -1,5 +1,5 @@
 import { Button } from "@/components/Button";
-import { AQUA_URL, BLEU_URL, DOCS_URL } from "./links";
+import { FooterCopyright, FooterNav } from "@/components/FooterBrand";
 
 /** Horizontal page gutter shared by every landing section (Figma: 80px at the 1636px frame). */
 export const GUTTER = "px-[clamp(24px,4.9vw,120px)]";
@@ -38,21 +38,8 @@ export function LandingFooter() {
     <footer
       className={`flex flex-col items-center justify-between gap-4 pb-[62px] pt-8 text-sm leading-5 tracking-[0.25px] text-ink-primary sm:flex-row ${GUTTER}`}
     >
-      <span className="flex items-center gap-1">
-        © 2026 Built by
-        <img src="/bleu-logo.svg" alt="BLEU" className="h-[11.164px]" />
-      </span>
-      <nav aria-label="Footer" className="flex items-center gap-10">
-        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={FOOTER_LINK}>
-          Documentation
-        </a>
-        <a href={BLEU_URL} target="_blank" rel="noopener noreferrer" className={FOOTER_LINK}>
-          About Bleu
-        </a>
-        <a href={AQUA_URL} target="_blank" rel="noopener noreferrer" className={FOOTER_LINK}>
-          About Aqua
-        </a>
-      </nav>
+      <FooterCopyright />
+      <FooterNav linkClassName={FOOTER_LINK} />
     </footer>
   );
 }

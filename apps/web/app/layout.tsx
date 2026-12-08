@@ -19,7 +19,7 @@ const unbounded = localFont({
   weight: "400 900",
   variable: "--font-unbounded",
 });
-// Landing page only: Inter for the preview cards' figures, Geist Mono for the FAQ numbering (both in the Figma frame).
+// Landing page only: Inter for numeric UI text (card figures, chips) and body copy, Geist Mono for the FAQ numbering.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const geistMono = Geist_Mono({ subsets: ["latin"], weight: ["500"], variable: "--font-geist-mono" });
 

@@ -1,8 +1,6 @@
-/** Confirmed directly on the real landing page (node 546:25558, "Navigation/Footer"): both the
- *  copyright line and the nav links use var(--text-primary), not a muted gray, and the links sit
- *  gap-[40px] apart. "BLEU" renders as its own logo graphic, not plain bold text.
- *
- *  The mountain silhouette is cropped straight from the full-page background's own bottom strip
+import { FooterCopyright, FooterNav } from "./FooterBrand";
+
+/** The mountain silhouette is cropped straight from the full-page background's own bottom strip
  *  (apps/web/public/landing-page-bg.webp) with a moderate contrast boost -- the source asset's own
  *  wave shapes are real, but at full-page scale they read as flat, indistinguishable from the
  *  surrounding near-black. Isolating and boosting just this strip keeps the rest of the page's
@@ -18,21 +16,8 @@ export function Footer() {
         alt=""
         className="pointer-events-none absolute inset-0 -z-10 size-full object-cover"
       />
-      <span className="flex items-center gap-1">
-        © 2026 Built by
-        <img src="/bleu-logo.svg" alt="BLEU" className="h-[11px]" />
-      </span>
-      <nav className="flex items-center gap-10">
-        <a href="#" className="hover:text-accent">
-          Documentation
-        </a>
-        <a href="#" className="hover:text-accent">
-          About Bleu
-        </a>
-        <a href="#" className="hover:text-accent">
-          About Aqua
-        </a>
-      </nav>
+      <FooterCopyright />
+      <FooterNav />
     </footer>
   );
 }

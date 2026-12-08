@@ -94,12 +94,14 @@ export function HeroSection({ onLaunch, isConnecting }: LaunchProps) {
           wrapper={{ left: 226, top: -482, width: 1176.207, height: 1157.725 }}
           size={{ width: 936.304, height: 962.719 }}
           transform="scaleY(-1) rotate(74.65deg)"
+          eager
         />
         <Decor
           src="/landing/hero-octopus-b.svg"
           wrapper={{ left: 549, top: -29, width: 1326.236, height: 1328.501 }}
           size={{ width: 927.275, height: 953.435 }}
           transform="scaleY(-1) rotate(-138.51deg)"
+          eager
         />
 
         <div className="relative z-10 flex max-w-[758px] flex-col gap-[52px]">

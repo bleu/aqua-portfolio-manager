@@ -2,19 +2,6 @@
 
 import { useEffect, useRef, useState, type HTMLAttributes } from "react";
 
-/** True while the media query matches. False during server rendering. */
-export function useMediaQuery(query: string) {
-  const [matches, setMatches] = useState(false);
-  useEffect(() => {
-    const list = window.matchMedia(query);
-    const update = () => setMatches(list.matches);
-    update();
-    list.addEventListener("change", update);
-    return () => list.removeEventListener("change", update);
-  }, [query]);
-  return matches;
-}
-
 /** Marks its subtree for the CSS in globals.css: `data-inview` flips to true once, the first time
  *  the block is seen (entrance reveals); `data-visible` follows the viewport (ambient loops). */
 export function Reveal({
