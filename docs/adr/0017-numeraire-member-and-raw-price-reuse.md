@@ -125,9 +125,9 @@ assumption ADR-0003 already required for an all-USD strategy.
   (ADR-0016) needed no `Bridge` reconciliation, but this ADR's original "unit-agnostic by
   construction" claim assumed scaling the step by a fixed `WAD` was already scale-invariant -- it
   wasn't. That was corrected separately (the step now scales by `SP_before`, not `WAD`; see
-  docs/PRICING.md's Deviation checks section), verified by
-  tests exercising both guards against numeraire-denominated pairs, including two different
-  numeraires bridged together.
+  docs/PRICING.md's Deviation checks section and
+  `test/DeviationStepRelativeScaling.t.sol`, which exercises both guards against
+  numeraire-denominated pairs, including two different numeraires bridged together.
 - `_portfolioManagerSwapXD` and `PortfolioManagerStrategyValidator._requireBalancedWithinTolerance`
   were each split into smaller private helper functions to carry the extra `RawPrice`/override/
   bridge parameters without exceeding Solidity's stack-depth limit, which recurred specifically for

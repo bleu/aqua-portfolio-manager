@@ -31,8 +31,15 @@ interface IPortfolioManagerSwap {
     error PortfolioManagerSwapInsufficientMemberBalance(address token, uint256 requested, uint256 available);
     /// @dev This trade would move the pair's spot price by more than maxDeviationBps in one
     ///      step (ADR-0016), regardless of where the pair started. spotPriceWad is the rejected
-    ///      post-trade spot price, not the pre-trade one.
+    ///      post-trade spot price, not the pre-trade one. Also used when the pair's starting spot
+    ///      price itself has rounded to zero (one group's value has collapsed relative to the
+    ///      other's): a relative step can't be measured against a zero baseline, so this is
+    ///      treated as a deviation this cap can never allow, not a division by zero.
     error PortfolioManagerSwapExcessivePriceDeviation(uint256 spotPriceWad, uint256 maxDeviationBps);
+    /// @dev The mandatory per-role dust floor (see _dustSafeShare) can't be charged without
+    ///      consuming the entire input on a trade this small -- rejected outright rather than
+    ///      either underflowing the net amount or silently settling for zero curve input.
+    error PortfolioManagerSwapAmountTooSmallForFeeFloor(uint256 fullAmountIn, uint256 totalFeeAmount);
     /// @dev The validator must attest this order before PM can quote or execute it.
     error PortfolioManagerSwapBuildParametersNotAttested(bytes32 strategyHash);
     /// @dev A zero-address critical dependency would brick swaps (or fail with an

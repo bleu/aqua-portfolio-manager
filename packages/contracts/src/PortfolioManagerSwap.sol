@@ -315,6 +315,11 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
             amounts[i] = _dustSafeShare(fullAmountIn, bps, FEE_BPS);
             totalFeeAmount += amounts[i];
         }
+        // _dustSafeShare's per-role floor isn't bounded by fullAmountIn the way a plain
+        // mulDivDown sum would be -- reject outright rather than underflow this subtraction.
+        require(
+            totalFeeAmount < fullAmountIn, PortfolioManagerSwapAmountTooSmallForFeeFloor(fullAmountIn, totalFeeAmount)
+        );
         uint256 netAmountIn = fullAmountIn - totalFeeAmount;
 
         uint256 curveAmountInValueWad = FixedPointMath.mulDivDown(netAmountIn, tokenInPriceWad, tokenInUnit);
@@ -367,11 +372,9 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         amountIn = cleanAmountIn + totalFeeAmount;
     }
 
-    /// @dev Plain `mulDivDown` can floor a positive-rate role's cut to zero on a small enough
-    ///      `amount` (Cyfrin finding: a clean fill under ~1,200 raw input-token units paid no
-    ///      protocol fee at all despite a positive rate). Rounds up to the smallest nonzero unit
-    ///      instead, but only when `bps` itself is actually positive -- a role configured at 0%
-    ///      (e.g. the operator fee at launch) must keep paying exactly zero, not 1 wei per trade.
+    /// @dev Plain `mulDivDown` floors a positive-rate role's cut to zero on a small enough
+    ///      `amount`. Rounds up to 1 instead, but only when `bps` is actually positive -- a role
+    ///      at 0% (e.g. the operator fee at launch) must still pay exactly zero.
     function _dustSafeShare(uint256 amount, uint32 bps, uint256 denominator) private pure returns (uint256 share) {
         share = FixedPointMath.mulDivDown(amount, bps, denominator);
         if (share == 0 && bps > 0 && amount > 0) share = 1;
@@ -383,16 +386,9 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     ///      more than maxDeviationBps away from where it started, in either direction. Split out
     ///      from _portfolioManagerSwapXd, and recomputes spBefore here instead of taking it as a
     ///      param, to keep that function under the stack-depth limit.
-    /// @dev Cyfrin finding: `stepBps` used to scale the raw `|spAfter - spBefore|` delta by a
-    ///      fixed WAD, not by `spBefore` itself. When the two groups don't share a numeraire
-    ///      (ADR-0017), `spotPrice`'s own absolute scale differs wildly between a pair's two
-    ///      trade directions (e.g. ~2000 one way, ~0.0005 the other, for a 2,000:1 pair), so the
-    ///      same real economic price move produced a tiny absolute delta in one direction and a
-    ///      huge one in the other -- the cap passed moves it should have blocked, and blocked
-    ///      ordinary moves it should have passed. Scaling by `spBefore` instead makes `stepBps`
-    ///      the move's size *relative to where the pair started*, which is scale-invariant: it
-    ///      reads the same cap regardless of which group's numeraire happens to dominate the
-    ///      ratio's absolute magnitude.
+    /// @dev `stepBps` scales by `spBefore`, not a fixed WAD, so it reads the move's size relative
+    ///      to where the pair started -- scale-invariant across numeraires. See docs/PRICING.md's
+    ///      Deviation checks section for why a fixed-WAD scale isn't.
     function _requireWithinDeviationStep(
         PortfolioManagerPricing.PoolState memory quote,
         uint256 curveAmountInValueWad,
@@ -400,6 +396,9 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         uint32 maxDeviationBps
     ) private pure {
         uint256 spBefore = PortfolioManagerPricing.spotPrice(quote);
+        // A relative step is undefined against a zero baseline -- treat it as the maximum
+        // possible deviation (always rejected) instead of dividing by zero below.
+        require(spBefore > 0, PortfolioManagerSwapExcessivePriceDeviation(spBefore, maxDeviationBps));
         PortfolioManagerPricing.PoolState memory postQuote = PortfolioManagerPricing.PoolState({
             balanceIn: quote.balanceIn + curveAmountInValueWad,
             balanceOut: quote.balanceOut - curveAmountOutValueWad,

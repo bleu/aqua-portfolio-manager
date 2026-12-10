@@ -7,10 +7,8 @@ import {Test} from "forge-std/Test.sol";
 import {PortfolioManagerRouter} from "../src/PortfolioManagerRouter.sol";
 import {IPortfolioManagerSwap} from "../src/interfaces/IPortfolioManagerSwap.sol";
 
-/// @dev A placeholder address can't stand in for the validator anymore: the Router's constructor
-///      now calls back into it to assert they share the same token/feed registries (Cyfrin
-///      finding -- see PortfolioManagerSwapRegistryMismatch). This mock answers just those two
-///      calls, matching whatever registries this test configures.
+/// @dev Minimal validator mock exposing the two registry getters the Router's constructor now
+///      checks (see PortfolioManagerSwapRegistryMismatch); a placeholder address no longer works.
 contract MockStrategyValidator {
     address public tokenRegistry;
     address public feedRegistry;
@@ -73,10 +71,10 @@ contract PortfolioManagerRouterTest is Test {
         );
     }
 
-    /// @dev Cyfrin finding: the validator and the Router each took a token/feed registry address
-    ///      independently, with nothing checking they were the same instance -- a deploy that
-    ///      wired them to different registries would let an attestation resolve a compact index
-    ///      through one mapping while pricing resolved it through another.
+    /// @dev The validator and the Router each took a token/feed registry address independently,
+    ///      with nothing checking they were the same instance -- a deploy that wired them to
+    ///      different registries would let an attestation resolve a compact index through one
+    ///      mapping while pricing resolved it through another.
     function test_ConstructorRevertsWhenValidatorsTokenRegistryDiffersFromRouters() public {
         address wrongTokenRegistry = address(0x7071BAD0000000000000000000000000000000);
         strategyValidator = address(new MockStrategyValidator(wrongTokenRegistry, feedRegistry));

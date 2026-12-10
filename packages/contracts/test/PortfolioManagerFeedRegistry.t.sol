@@ -52,9 +52,9 @@ contract PortfolioManagerFeedRegistryTest is Test {
         registry.feedAt(outOfRange);
     }
 
-    /// @dev Cyfrin finding: `maxStaleness` had no upper bound, so a mistaken value (up to
-    ///      ~136 years) would let a feed reading of any age pass as fresh. 7 days is already far
-    ///      beyond any real feed's cadence, so the cap can't reject a legitimate registration.
+    /// @dev `maxStaleness` had no upper bound, so a mistaken value (up to ~136 years) would let a
+    ///      feed reading of any age pass as fresh. 7 days is already far beyond any real feed's
+    ///      cadence, so the cap can't reject a legitimate registration.
     function test_RegisterRevertsForMaxStalenessAboveCeiling() public {
         uint32 tooHigh = 7 days + 1;
         vm.expectRevert(

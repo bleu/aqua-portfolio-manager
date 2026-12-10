@@ -558,9 +558,9 @@ contract PortfolioManagerOpcodesTest is Test {
         );
     }
 
-    /// @dev Cyfrin finding: at the minimum LP fee (0.5%), a clean exact-out fill below ~1,200 raw
-    ///      input-token units used to floor every role's cut to zero independently, despite both
-    ///      the protocol and revenue-share roles having a positive rate.
+    /// @dev At the minimum LP fee (0.5%), a clean exact-out fill below ~1,200 raw input-token
+    ///      units used to floor every role's cut to zero independently, despite both the protocol
+    ///      and revenue-share roles having a positive rate.
     function test_DustSafeShareEnsuresSmallExactOutFillStillPaysPositiveRateRoles() public {
         ISwapVM.Order memory order = _buildOrder(LOW_TIER_FEE_BPS);
         _shipOrder(order, INITIAL_BALANCE);
@@ -572,6 +572,20 @@ contract PortfolioManagerOpcodesTest is Test {
         assertGe(tokenA.balanceOf(router.protocolTreasury()), 1, "protocol must receive at least 1 wei");
         assertGe(tokenA.balanceOf(router.revenueShareTreasury()), 1, "revenue share must receive at least 1 wei");
         assertGe(tokenA.balanceOf(router.operatorTreasury()), 1, "operator must receive at least 1 wei");
+    }
+
+    /// @dev _dustSafeShare's per-role floor isn't bounded by fullAmountIn: with 3 positive-rate
+    ///      roles each forced to at least 1 wei, a fullAmountIn too small to cover all three must
+    ///      revert outright, not underflow netAmountIn or silently settle for a degenerate trade.
+    function test_ExactInRevertsWhenAmountTooSmallForTheMandatoryFeeFloor() public {
+        ISwapVM.Order memory order = _buildOrder(LOW_TIER_FEE_BPS);
+        _shipOrder(order, INITIAL_BALANCE);
+        tokenA.mint(address(taker), 4); // fund the taker before arming expectRevert
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapAmountTooSmallForFeeFloor.selector, 2, 3)
+        );
+        taker.swap(order, address(tokenA), address(tokenB), 2, _exactInTakerData());
     }
 
     function test_ProtocolFeeSkipsWhenMakerUnderfundedExactOut() public {

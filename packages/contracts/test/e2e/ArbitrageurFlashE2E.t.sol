@@ -417,9 +417,9 @@ contract ArbitrageurFlashE2ETest is AquaE2EBase {
         assertEq(usdt.balanceOf(arbitrageurOwner), expectedProfit, "owner must be able to sweep the profit out");
     }
 
-    /// @dev Cyfrin finding: nothing previously bound the submitted transaction to the off-chain
-    ///      profitability check's own floor, so a stale or buggy check could submit a trade that
-    ///      only broke even or lost money net of gas. `minProfit` above the real 5% profit must
+    /// @dev Nothing previously bound the submitted transaction to the off-chain profitability
+    ///      check's own floor, so a stale or buggy check could submit a trade that only broke
+    ///      even or lost money net of gas. `minProfit` above the real 5% profit must
     ///      revert instead of settling for less than the caller actually required.
     function test_FlashArbitrageRevertsWhenProfitBelowMinProfit() public {
         uint256 amountIn = 1_000e6;

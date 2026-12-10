@@ -67,9 +67,9 @@ contract BasketScopeGuardTest is Test {
         new BasketScopeGuard(address(aqua), address(this), pmStrategyHash, TRUSTED_PM_ROUTER, tokens, basketIds);
     }
 
-    /// @dev Cyfrin finding: a later entry for the same token used to silently overwrite an
-    ///      earlier one, so tokens=[A,B,A]/basketIds=[1,2,2] left A and B in the same basket
-    ///      despite the caller's own input declaring A as basket 1 first.
+    /// @dev A later entry for the same token used to silently overwrite an earlier one, so
+    ///      tokens=[A,B,A]/basketIds=[1,2,2] left A and B in the same basket despite the caller's
+    ///      own input declaring A as basket 1 first.
     function test_RevertsOnConflictingBasketAssignmentForSameToken() public {
         address[] memory tokens = new address[](3);
         tokens[0] = tokenA;
@@ -338,7 +338,7 @@ contract BasketScopeGuardTest is Test {
     }
 
     // ---------------------------------------------------------------------
-    // requireBoundToCaller (Cyfrin finding: pre-install self-check)
+    // requireBoundToCaller (pre-install self-check)
     // ---------------------------------------------------------------------
 
     /// @dev The real Safe this Guard is bound to must pass -- this is the call the setup guide
