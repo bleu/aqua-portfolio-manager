@@ -314,7 +314,7 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         uint256 totalFeeAmount;
         for (uint256 i = 0; i < 3; i++) {
             uint32 bps = PortfolioManagerFee.shareBps(feeBps, fees[i].rateBps);
-            amounts[i] = FixedPointMath.mulDivDown(fullAmountIn, bps, FEE_BPS);
+            amounts[i] = _dustSafeShare(fullAmountIn, bps, FEE_BPS);
             totalFeeAmount += amounts[i];
         }
         uint256 netAmountIn = fullAmountIn - totalFeeAmount;
@@ -363,10 +363,20 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
 
         uint256 totalFeeAmount;
         for (uint256 i = 0; i < 3; i++) {
-            amounts[i] = FixedPointMath.mulDivDown(cleanAmountIn, bpsPerRole[i], netBps);
+            amounts[i] = _dustSafeShare(cleanAmountIn, bpsPerRole[i], netBps);
             totalFeeAmount += amounts[i];
         }
         amountIn = cleanAmountIn + totalFeeAmount;
+    }
+
+    /// @dev Plain `mulDivDown` can floor a positive-rate role's cut to zero on a small enough
+    ///      `amount` (Cyfrin finding: a clean fill under ~1,200 raw input-token units paid no
+    ///      protocol fee at all despite a positive rate). Rounds up to the smallest nonzero unit
+    ///      instead, but only when `bps` itself is actually positive -- a role configured at 0%
+    ///      (e.g. the operator fee at launch) must keep paying exactly zero, not 1 wei per trade.
+    function _dustSafeShare(uint256 amount, uint32 bps, uint256 denominator) private pure returns (uint256 share) {
+        share = FixedPointMath.mulDivDown(amount, bps, denominator);
+        if (share == 0 && bps > 0 && amount > 0) share = 1;
     }
 
     /// @dev ADR-0016: caps how far this trade itself moves the pair, not the pair's starting
