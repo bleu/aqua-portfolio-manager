@@ -10,6 +10,9 @@ const GROUPS: StrategyGroup[] = [
 ];
 const FEE_BPS_PM = 10_000_000n;
 const MAX_DEVIATION_BPS_PM = 50_000_000n;
+// Not the real deployed router -- buildReshipSteps only needs the order's hook targets to
+// round-trip through encode/decode consistently, never to resolve to a working contract.
+const TEST_ROUTER = "0x3333333333333333333333333333333333333333" as const;
 
 describe("computeStrategyHash", () => {
   it("is deterministic for identical inputs -- the exact property Aqua.ship()'s immutability check relies on", () => {
@@ -60,7 +63,7 @@ describe("buildReshipSteps", () => {
     members: [{ tokenIndex: 9, feedIndex: 3 }],
   };
   const program = buildProgram([groupA, groupB], FEE_BPS_PM, MAX_DEVIATION_BPS_PM);
-  const originalOrder = buildOrder(MAKER, program);
+  const originalOrder = buildOrder(MAKER, program, TEST_ROUTER);
   const encodedOrder = encodeOrder(originalOrder);
   const tokens = GROUPS.flatMap((g) => g.tokenAddresses);
 

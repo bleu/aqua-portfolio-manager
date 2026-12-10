@@ -125,19 +125,50 @@ export type Order = {
   data: Hex;
 };
 
-/** Port of MakerTraitsLib.build() for this app's fixed maker-traits configuration: no hooks, no
- *  WETH-unwrap, useAquaInsteadOfSignature=true, receiver=address(0) (matches
- *  packages/contracts/script/ShipTestStrategy.s.sol's own Args). With every hook disabled and no
- *  receiver override, MakerTraitsLib's bit-packing collapses to a single constant bit
- *  (USE_AQUA_INSTEAD_OF_SIGNATURE_BIT_FLAG = 1<<254) ORed with the zero receiver, and `data`
- *  collapses to exactly the program bytes with no hook-slice prefix -- see
+/** Port of MakerTraitsLib.build() for this app's fixed maker-traits configuration: no WETH-unwrap,
+ *  useAquaInsteadOfSignature=true, receiver=address(0) -- but all four IMakerHooks callbacks
+ *  enabled, pointed at `router` with no hook data, so PortfolioManagerSwap's own cross-order lock
+ *  (see that contract's preTransferIn/postTransferIn/preTransferOut/postTransferOut) actually
+ *  runs for every order this app builds. Every target equals `router` (never the maker, never
+ *  zero), so MakerTraitsLib treats all four as "has an explicit target" and writes 20 bytes per
+ *  hook into `data` ahead of the program -- see
  *  packages/contracts/lib/swap-vm/src/libs/MakerTraits.sol for the general-case layout this
- *  specializes. If the wizard ever exposes WETH-unwrap, hooks, or a custom receiver, this needs
- *  the general bit-packing, not this shortcut. */
+ *  specializes (empty hookData, identical target on all four slots). */
 const USE_AQUA_INSTEAD_OF_SIGNATURE_BIT_FLAG = 1n << 254n;
+const HAS_PRE_TRANSFER_IN_HOOK_BIT_FLAG = 1n << 252n;
+const HAS_POST_TRANSFER_IN_HOOK_BIT_FLAG = 1n << 251n;
+const HAS_PRE_TRANSFER_OUT_HOOK_BIT_FLAG = 1n << 250n;
+const HAS_POST_TRANSFER_OUT_HOOK_BIT_FLAG = 1n << 249n;
+const PRE_TRANSFER_IN_HOOK_HAS_TARGET = 1n << 248n;
+const POST_TRANSFER_IN_HOOK_HAS_TARGET = 1n << 247n;
+const PRE_TRANSFER_OUT_HOOK_HAS_TARGET = 1n << 246n;
+const POST_TRANSFER_OUT_HOOK_HAS_TARGET = 1n << 245n;
+const ORDER_DATA_SLICES_INDEXES_BIT_OFFSET = 160n;
+/** Each hook slot here carries no maker-supplied hookData, just the 20-byte target -- so every
+ *  slice boundary is a flat multiple of 20. */
+const HOOK_TARGET_BYTES = 20n;
 
-export function buildOrder(maker: Address, program: Hex): Order {
-  return { maker, traits: USE_AQUA_INSTEAD_OF_SIGNATURE_BIT_FLAG, data: program };
+export function buildOrder(maker: Address, program: Hex, router: Address): Order {
+  const index0 = HOOK_TARGET_BYTES;
+  const index1 = index0 + HOOK_TARGET_BYTES;
+  const index2 = index1 + HOOK_TARGET_BYTES;
+  const index3 = index2 + HOOK_TARGET_BYTES;
+  const orderDataIndexes = (index0 << 0n) | (index1 << 16n) | (index2 << 32n) | (index3 << 48n);
+
+  const traits =
+    USE_AQUA_INSTEAD_OF_SIGNATURE_BIT_FLAG |
+    HAS_PRE_TRANSFER_IN_HOOK_BIT_FLAG |
+    HAS_POST_TRANSFER_IN_HOOK_BIT_FLAG |
+    HAS_PRE_TRANSFER_OUT_HOOK_BIT_FLAG |
+    HAS_POST_TRANSFER_OUT_HOOK_BIT_FLAG |
+    PRE_TRANSFER_IN_HOOK_HAS_TARGET |
+    POST_TRANSFER_IN_HOOK_HAS_TARGET |
+    PRE_TRANSFER_OUT_HOOK_HAS_TARGET |
+    POST_TRANSFER_OUT_HOOK_HAS_TARGET |
+    (orderDataIndexes << ORDER_DATA_SLICES_INDEXES_BIT_OFFSET);
+
+  const data = concatHex([router, router, router, router, program]);
+  return { maker, traits, data };
 }
 
 const ORDER_ABI_PARAM = {
@@ -162,6 +193,34 @@ export function encodeOrder(order: Order): Hex {
 export function decodeOrder(encodedOrder: Hex): Order {
   const [order] = decodeAbiParameters([ORDER_ABI_PARAM], encodedOrder);
   return order as Order;
+}
+
+const ORDER_DATA_PROGRAM_START_BIT_OFFSET = ORDER_DATA_SLICES_INDEXES_BIT_OFFSET + 48n; // 160 + 3*16
+const ORDER_DATA_SLICE_INDEX_MASK = 0xffffn;
+
+/** Where the program bytes start inside `order.data`, read the same way
+ *  MakerTraitsLib.program()/_getOffset() reads it on-chain: the fourth packed 16-bit index
+ *  (`index3`), 0 for an order with no hooks (the whole legacy format this app built before
+ *  BLEUDEV-464 -- data IS the program), 80 for every order buildOrder makes now (4 x 20-byte
+ *  hook targets ahead of it). */
+function programStartOffset(traits: bigint): number {
+  return Number((traits >> ORDER_DATA_PROGRAM_START_BIT_OFFSET) & ORDER_DATA_SLICE_INDEX_MASK);
+}
+
+/** Port of MakerTraitsLib.program(traits, data) -- the only correct way to recover the program
+ *  bytes from a decoded order's `data`, since `data` itself is no longer just the program once an
+ *  order carries hook targets ahead of it. */
+export function programSlice(traits: bigint, data: Hex): Hex {
+  return slice(data, programStartOffset(traits), size(data));
+}
+
+/** appendNonceToProgram, but operating on a whole order's `data` (hook-target prefix + program)
+ *  instead of a bare program -- the prefix is reused untouched, only the program portion grows. */
+export function appendNonceToOrderData(traits: bigint, data: Hex, nonce: Hex): Hex {
+  const start = programStartOffset(traits);
+  const hookPrefix = slice(data, 0, start);
+  const program = slice(data, start, size(data));
+  return concatHex([hookPrefix, appendNonceToProgram(program, nonce)]);
 }
 
 /** Appends `nonce` to the end of an already-built program's own args section, bumping the
@@ -266,10 +325,12 @@ export function isReshipOf(childEncodedOrder: Hex, parentEncodedOrder: Hex): boo
   const child = decodeOrder(childEncodedOrder);
   const parent = decodeOrder(parentEncodedOrder);
   if (child.maker.toLowerCase() !== parent.maker.toLowerCase() || child.traits !== parent.traits) return false;
-  if (slice(child.data, 0, 1) !== slice(parent.data, 0, 1)) return false;
+  const childProgram = programSlice(child.traits, child.data);
+  const parentProgram = programSlice(parent.traits, parent.data);
+  if (slice(childProgram, 0, 1) !== slice(parentProgram, 0, 1)) return false;
 
-  const childArgs = programArgs(child.data);
-  const parentArgs = programArgs(parent.data);
+  const childArgs = programArgs(childProgram);
+  const parentArgs = programArgs(parentProgram);
   if (size(childArgs) <= size(parentArgs)) return false;
   return childArgs.toLowerCase().startsWith(parentArgs.toLowerCase());
 }
@@ -281,7 +342,8 @@ export function isReshipOf(childEncodedOrder: Hex, parentEncodedOrder: Hex): boo
  *  program is genuinely longer. Callers ordering a reship chain by generation (closest parent
  *  first) need this, not encodedOrder.length. */
 export function programByteLength(encodedOrder: Hex): number {
-  return size(decodeOrder(encodedOrder).data);
+  const order = decodeOrder(encodedOrder);
+  return size(programSlice(order.traits, order.data));
 }
 
 /** Decodes an indexer-stored Strategy.encodedOrder straight into its basket groups -- everything
@@ -290,13 +352,15 @@ export function programByteLength(encodedOrder: Hex): number {
  *  wiped on dock and was never written at all for a strategy shipped outside the wizard). */
 export function decodeOrderGroups(encodedOrder: Hex): DecodedGroup[] {
   const order = decodeOrder(encodedOrder);
-  const argsLength = size(order.data) - 2;
-  const args = slice(order.data, 2, 2 + argsLength);
+  const program = programSlice(order.traits, order.data);
+  const argsLength = size(program) - 2;
+  const args = slice(program, 2, 2 + argsLength);
   return decodeGroups(args);
 }
 
 /** Same source as decodeOrderGroups, but also decodes the LP fee and the max price-deviation
  *  limit -- for a History card showing the strategy's real parameters, not just its baskets. */
 export function decodeOrderParameters(encodedOrder: Hex): DecodedStrategyParameters {
-  return decodeArgs(programArgs(decodeOrder(encodedOrder).data));
+  const order = decodeOrder(encodedOrder);
+  return decodeArgs(programArgs(programSlice(order.traits, order.data)));
 }

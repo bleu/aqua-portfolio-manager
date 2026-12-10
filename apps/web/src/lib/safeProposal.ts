@@ -18,7 +18,7 @@ import { getCapabilities, sendCalls, waitForCallsStatus } from "viem/actions";
 import { base } from "wagmi/chains";
 import { AQUA_ADDRESS, PM_BASKET_SCOPE_GUARD_FACTORY_ADDRESS, PM_ROUTER_ADDRESS, PM_STRATEGY_VALIDATOR_ADDRESS } from "./contracts";
 import {
-  appendNonceToProgram,
+  appendNonceToOrderData,
   buildOrder,
   buildProgram,
   decodeOrder,
@@ -233,7 +233,7 @@ function toEncodingGroups(groups: StrategyGroup[]): Group[] {
  *  wasting a real signature on a strategy that can never activate. */
 export function computeStrategyHash(safeAddress: Address, groups: StrategyGroup[], feeBpsPm: bigint, maxDeviationBpsPm: bigint): Hex {
   const program = buildProgram(toEncodingGroups(groups), feeBpsPm, maxDeviationBpsPm);
-  const order = buildOrder(safeAddress, program);
+  const order = buildOrder(safeAddress, program, PM_ROUTER_ADDRESS);
   return keccak256(encodeOrder(order));
 }
 
@@ -296,7 +296,7 @@ export async function buildShipSteps({
 }): Promise<ShipStep[]> {
   const encodingGroups = toEncodingGroups(groups);
   const program = buildProgram(encodingGroups, feeBpsPm, maxDeviationBpsPm);
-  const order = buildOrder(safeAddress, program);
+  const order = buildOrder(safeAddress, program, PM_ROUTER_ADDRESS);
   const encodedOrder = encodeOrder(order);
   const strategyHash = computeStrategyHash(safeAddress, groups, feeBpsPm, maxDeviationBpsPm);
 
@@ -424,7 +424,7 @@ export async function buildReshipSteps({
 }): Promise<ShipStep[]> {
   const original = decodeOrder(encodedOrder);
   const nonce = toHex(crypto.getRandomValues(new Uint8Array(8)));
-  const newOrder: Order = { ...original, data: appendNonceToProgram(original.data, nonce) };
+  const newOrder: Order = { ...original, data: appendNonceToOrderData(original.traits, original.data, nonce) };
   const newEncodedOrder = encodeOrder(newOrder);
   const strategyHash = keccak256(newEncodedOrder);
 

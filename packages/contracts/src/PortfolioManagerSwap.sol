@@ -6,6 +6,7 @@ pragma solidity 0.8.30;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Context, ContextLib} from "swap-vm/libs/VM.sol";
 import {Fee, BPS as FEE_BPS} from "swap-vm/instructions/Fee.sol";
+import {IMakerHooks} from "swap-vm/interfaces/IMakerHooks.sol";
 import {IPortfolioManagerSwap} from "./interfaces/IPortfolioManagerSwap.sol";
 import {IPortfolioManagerStrategyValidator} from "./interfaces/IPortfolioManagerStrategyValidator.sol";
 import {PortfolioManagerArgsCodec} from "./utils/PortfolioManagerArgsCodec.sol";
@@ -28,8 +29,15 @@ import {FixedPointMath} from "./utils/FixedPointMath.sol";
 ///      All three fee transfers are inside this opcode so programs cannot omit a separate fee instruction.
 ///      Collection remains best-effort. Fee inheritance supplies the Aqua reference, scale, and skipped-fee event.
 ///      See docs/PRICING.md for formulas and units.
-abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
+abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap, IMakerHooks {
     using ContextLib for Context;
+
+    /// @dev Set by preTransferIn/preTransferOut, cleared by the matching postTransferIn/
+    ///      postTransferOut -- brackets each transfer phase's own callback window independently.
+    ///      A taker-controlled callback that tries to nest a second swap for the same maker hits
+    ///      this lock in that second order's own pre-hook and reverts, instead of completing
+    ///      against this order's already-fixed, now-stale price.
+    mapping(address maker => bool locked) private _crossOrderLocked;
 
     /// @dev Aqua.ship() does not enforce validation. The opcode checks this validator's attestation.
     IPortfolioManagerStrategyValidator private immutable STRATEGY_VALIDATOR;
@@ -165,6 +173,82 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     ///         protocol fee. Mutable by REVENUE_SHARE_ADMIN.
     function revenueShareRateBps() external view returns (uint32) {
         return fees[uint256(FeeRole.RevenueShare)].rateBps;
+    }
+
+    /// @dev Only this contract's own swap-processing code ever legitimately calls these four --
+    ///      SwapVM invokes a hook target directly (`target.preTransferIn(...)`), so when an
+    ///      order's hook target is this contract's own address, msg.sender inside the hook is
+    ///      this contract itself. A direct external call from anyone else is rejected instead of
+    ///      silently manipulating another maker's lock state.
+    modifier onlySelf() {
+        _requireSelf();
+        _;
+    }
+
+    function _requireSelf() private view {
+        require(msg.sender == address(this), PortfolioManagerSwapOnlySelf());
+    }
+
+    /// @inheritdoc IMakerHooks
+    function preTransferIn(
+        address maker,
+        address,
+        address,
+        address,
+        uint256,
+        uint256,
+        bytes32,
+        bytes calldata,
+        bytes calldata
+    ) external onlySelf {
+        require(!_crossOrderLocked[maker], PortfolioManagerSwapCrossOrderLocked(maker));
+        _crossOrderLocked[maker] = true;
+    }
+
+    /// @inheritdoc IMakerHooks
+    function postTransferIn(
+        address maker,
+        address,
+        address,
+        address,
+        uint256,
+        uint256,
+        bytes32,
+        bytes calldata,
+        bytes calldata
+    ) external onlySelf {
+        _crossOrderLocked[maker] = false;
+    }
+
+    /// @inheritdoc IMakerHooks
+    function preTransferOut(
+        address maker,
+        address,
+        address,
+        address,
+        uint256,
+        uint256,
+        bytes32,
+        bytes calldata,
+        bytes calldata
+    ) external onlySelf {
+        require(!_crossOrderLocked[maker], PortfolioManagerSwapCrossOrderLocked(maker));
+        _crossOrderLocked[maker] = true;
+    }
+
+    /// @inheritdoc IMakerHooks
+    function postTransferOut(
+        address maker,
+        address,
+        address,
+        address,
+        uint256,
+        uint256,
+        bytes32,
+        bytes calldata,
+        bytes calldata
+    ) external onlySelf {
+        _crossOrderLocked[maker] = false;
     }
 
     /// @param args Group configuration, LP fee, and deviation limit encoded by PortfolioManagerArgsCodec.

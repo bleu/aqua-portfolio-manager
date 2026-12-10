@@ -40,6 +40,14 @@ interface IPortfolioManagerSwap {
     ///      consuming the entire input on a trade this small -- rejected outright rather than
     ///      either underflowing the net amount or silently settling for zero curve input.
     error PortfolioManagerSwapAmountTooSmallForFeeFloor(uint256 fullAmountIn, uint256 totalFeeAmount);
+    /// @dev The four IMakerHooks callbacks are only ever legitimately invoked by this contract's
+    ///      own swap-processing code (SwapVM calls a hook target directly, so a hook pointed at
+    ///      this contract sees msg.sender == address(this)) -- a direct call from anyone else
+    ///      would let an arbitrary caller manipulate another maker's cross-order lock state.
+    error PortfolioManagerSwapOnlySelf();
+    /// @dev A taker-controlled callback tried to execute a second order for a maker whose first
+    ///      order is still mid-settlement -- the exact nested-order window this lock closes.
+    error PortfolioManagerSwapCrossOrderLocked(address maker);
     /// @dev The validator must attest this order before PM can quote or execute it.
     error PortfolioManagerSwapBuildParametersNotAttested(bytes32 strategyHash);
     /// @dev A zero-address critical dependency would brick swaps (or fail with an
