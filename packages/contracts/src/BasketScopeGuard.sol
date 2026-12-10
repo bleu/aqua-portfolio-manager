@@ -91,6 +91,10 @@ contract BasketScopeGuard is BaseGuard, IBasketScopeGuard {
 
         for (uint256 i = 0; i < tokens.length; i++) {
             if (basketIds[i] == 0) revert BasketIdZeroReserved();
+            uint256 existing = basketOf[tokens[i]];
+            if (existing != 0 && existing != basketIds[i]) {
+                revert ConflictingBasketAssignment(tokens[i], existing, basketIds[i]);
+            }
             basketOf[tokens[i]] = basketIds[i];
         }
     }

@@ -81,6 +81,14 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         SEQUENCER_UPTIME_FEED = AggregatorV3Interface(sequencerUptimeFeed);
         TOKEN_REGISTRY = PortfolioManagerTokenRegistry(tokenRegistry);
         FEED_REGISTRY = PortfolioManagerFeedRegistry(feedRegistry);
+        // The validator attests a strategy's compact token/feed indices through its own registry
+        // references; this contract prices swaps by resolving the same indices through TOKEN_
+        // REGISTRY/FEED_REGISTRY above. Those must be the exact same deployed instances, or an
+        // attested strategy's indices mean one thing at attest time and another at swap time.
+        require(
+            STRATEGY_VALIDATOR.tokenRegistry() == tokenRegistry && STRATEGY_VALIDATOR.feedRegistry() == feedRegistry,
+            PortfolioManagerSwapRegistryMismatch()
+        );
         PROTOCOL_ADMIN = protocolAdmin;
         OPERATOR = operator;
         REVENUE_SHARE_ADMIN = revenueShareAdmin;

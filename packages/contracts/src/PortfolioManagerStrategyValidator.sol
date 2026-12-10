@@ -34,10 +34,20 @@ contract PortfolioManagerStrategyValidator is IPortfolioManagerStrategyValidator
     /// @inheritdoc IPortfolioManagerStrategyValidator
     mapping(bytes32 => bool) public buildParamsAttested;
 
-    constructor(address sequencerUptimeFeed, address tokenRegistry, address feedRegistry) {
+    constructor(address sequencerUptimeFeed, address tokenRegistry_, address feedRegistry_) {
         SEQUENCER_UPTIME_FEED = AggregatorV3Interface(sequencerUptimeFeed);
-        TOKEN_REGISTRY = PortfolioManagerTokenRegistry(tokenRegistry);
-        FEED_REGISTRY = PortfolioManagerFeedRegistry(feedRegistry);
+        TOKEN_REGISTRY = PortfolioManagerTokenRegistry(tokenRegistry_);
+        FEED_REGISTRY = PortfolioManagerFeedRegistry(feedRegistry_);
+    }
+
+    /// @inheritdoc IPortfolioManagerStrategyValidator
+    function tokenRegistry() external view returns (address) {
+        return address(TOKEN_REGISTRY);
+    }
+
+    /// @inheritdoc IPortfolioManagerStrategyValidator
+    function feedRegistry() external view returns (address) {
+        return address(FEED_REGISTRY);
     }
 
     /// @inheritdoc IPortfolioManagerStrategyValidator

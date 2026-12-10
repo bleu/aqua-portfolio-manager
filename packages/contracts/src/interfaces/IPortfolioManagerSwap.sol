@@ -38,6 +38,11 @@ interface IPortfolioManagerSwap {
     /// @dev A zero-address critical dependency would brick swaps (or fail with an
     ///      unrelated, unclear revert) and, being immutable, can never be corrected post-deploy.
     error PortfolioManagerSwapZeroAddressDependency();
+    /// @dev The validator and this contract each take a token/feed registry address
+    ///      independently; nothing previously checked they were the same instance. A deploy that
+    ///      wires them to different registries would let an attestation resolve a compact index
+    ///      through one mapping while pricing resolves it through another.
+    error PortfolioManagerSwapRegistryMismatch();
     /// @dev Only that FeeRole's own admin (PROTOCOL_ADMIN/REVENUE_SHARE_ADMIN/OPERATOR) may update its treasury or rate.
     error PortfolioManagerSwapOnlyFeeAdmin(FeeRole role);
     /// @dev A fee rate at or above 100% (PM_BPS) is nonsensical regardless of how it combines

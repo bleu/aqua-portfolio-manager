@@ -67,6 +67,44 @@ contract BasketScopeGuardTest is Test {
         new BasketScopeGuard(address(aqua), address(this), pmStrategyHash, TRUSTED_PM_ROUTER, tokens, basketIds);
     }
 
+    /// @dev Cyfrin finding: a later entry for the same token used to silently overwrite an
+    ///      earlier one, so tokens=[A,B,A]/basketIds=[1,2,2] left A and B in the same basket
+    ///      despite the caller's own input declaring A as basket 1 first.
+    function test_RevertsOnConflictingBasketAssignmentForSameToken() public {
+        address[] memory tokens = new address[](3);
+        tokens[0] = tokenA;
+        tokens[1] = tokenB;
+        tokens[2] = tokenA;
+
+        uint256[] memory basketIds = new uint256[](3);
+        basketIds[0] = 1;
+        basketIds[1] = 2;
+        basketIds[2] = 2;
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IBasketScopeGuard.ConflictingBasketAssignment.selector, tokenA, 1, 2)
+        );
+        new BasketScopeGuard(address(aqua), address(this), pmStrategyHash, TRUSTED_PM_ROUTER, tokens, basketIds);
+    }
+
+    /// @dev A repeated entry for the same token at the SAME basket id is redundant, not
+    ///      conflicting -- it must not revert.
+    function test_AllowsRedundantEntryForSameTokenAtSameBasket() public {
+        address[] memory tokens = new address[](3);
+        tokens[0] = tokenA;
+        tokens[1] = tokenB;
+        tokens[2] = tokenA;
+
+        uint256[] memory basketIds = new uint256[](3);
+        basketIds[0] = 1;
+        basketIds[1] = 2;
+        basketIds[2] = 1;
+
+        BasketScopeGuard redundant =
+            new BasketScopeGuard(address(aqua), address(this), pmStrategyHash, TRUSTED_PM_ROUTER, tokens, basketIds);
+        assertEq(redundant.basketOf(tokenA), 1);
+    }
+
     // ---------------------------------------------------------------------
     // Unit tests against the Guard's own check logic (checkTransaction)
     // ---------------------------------------------------------------------
