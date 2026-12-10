@@ -31,8 +31,6 @@ import {FixedPointMath} from "./utils/FixedPointMath.sol";
 abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     using ContextLib for Context;
 
-    uint256 private constant WAD = FixedPointMath.WAD;
-
     /// @dev Aqua.ship() does not enforce validation. The opcode checks this validator's attestation.
     IPortfolioManagerStrategyValidator private immutable STRATEGY_VALIDATOR;
     /// @dev Chainlink's L2 sequencer-uptime feed for this chain. See OracleAdapter.requireSequencerUp.
@@ -385,6 +383,16 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     ///      more than maxDeviationBps away from where it started, in either direction. Split out
     ///      from _portfolioManagerSwapXd, and recomputes spBefore here instead of taking it as a
     ///      param, to keep that function under the stack-depth limit.
+    /// @dev Cyfrin finding: `stepBps` used to scale the raw `|spAfter - spBefore|` delta by a
+    ///      fixed WAD, not by `spBefore` itself. When the two groups don't share a numeraire
+    ///      (ADR-0017), `spotPrice`'s own absolute scale differs wildly between a pair's two
+    ///      trade directions (e.g. ~2000 one way, ~0.0005 the other, for a 2,000:1 pair), so the
+    ///      same real economic price move produced a tiny absolute delta in one direction and a
+    ///      huge one in the other -- the cap passed moves it should have blocked, and blocked
+    ///      ordinary moves it should have passed. Scaling by `spBefore` instead makes `stepBps`
+    ///      the move's size *relative to where the pair started*, which is scale-invariant: it
+    ///      reads the same cap regardless of which group's numeraire happens to dominate the
+    ///      ratio's absolute magnitude.
     function _requireWithinDeviationStep(
         PortfolioManagerPricing.PoolState memory quote,
         uint256 curveAmountInValueWad,
@@ -400,9 +408,8 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
             feeWad: quote.feeWad
         });
         uint256 spAfter = PortfolioManagerPricing.spotPrice(postQuote);
-        uint256 stepBps = FixedPointMath.mulDivDown(
-            spAfter > spBefore ? spAfter - spBefore : spBefore - spAfter, PortfolioManagerArgsCodec.PM_BPS, WAD
-        );
+        uint256 delta = spAfter > spBefore ? spAfter - spBefore : spBefore - spAfter;
+        uint256 stepBps = FixedPointMath.mulDivDown(delta, PortfolioManagerArgsCodec.PM_BPS, spBefore);
         require(stepBps <= maxDeviationBps, PortfolioManagerSwapExcessivePriceDeviation(spAfter, maxDeviationBps));
     }
 

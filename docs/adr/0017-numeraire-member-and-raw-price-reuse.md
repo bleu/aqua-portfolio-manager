@@ -64,9 +64,13 @@ handed to a plain weighted pool. So each group may use a different numeraire wit
 anywhere in the trade path.
 
 **Where a shared unit actually matters: the deviation checks.** The swap-side step cap
-(ADR-0016) only ever compares a trade's own `SP` before and after itself -- both computed in the
-same units since nothing changes between them, so it needs no reconciliation and was already
-confirmed unit-agnostic. The ship-time pairwise check (ADR-0007) is different: it compares the
+(ADR-0016) only ever compares a trade's own `SP` before and after itself, scaling the delta by
+`SP_before` rather than by a fixed `WAD` -- that relative scaling is what makes the comparison
+read the same real tolerance regardless of a pair's own absolute `SP` scale, so it needs no
+`Bridge` reconciliation. (An earlier version scaled by a fixed `WAD` instead and was not actually
+unit-agnostic: `SP`'s absolute scale can differ by orders of magnitude between a pair's two trade
+directions when the groups don't share a numeraire, so the same absolute delta meant a very
+different real move depending on direction.) The ship-time pairwise check (ADR-0007) is different: it compares the
 *current* `SP` against *parity* (`WAD`), and "parity" only means "matches target weights" when
 `balanceIn`/`balanceOut` are already in the same unit. With per-group numeraires, two groups being
 compared may not be. **`Bridge` entries exist to fix exactly this, and only this** -- a live feed,
@@ -118,7 +122,10 @@ assumption ADR-0003 already required for an all-USD strategy.
 - `PortfolioManagerStrategyValidatorExcessivePriceDeviation`'s pairwise check (ADR-0007) now
   bridge-adjusts one side of a cross-unit pair before comparing to parity, via a live `Bridge`
   feed; a pair whose groups already share a unit is unaffected. The swap-side deviation step cap
-  (ADR-0016) needed no change -- confirmed unit-agnostic by construction (see above), verified by
+  (ADR-0016) needed no `Bridge` reconciliation, but this ADR's original "unit-agnostic by
+  construction" claim assumed scaling the step by a fixed `WAD` was already scale-invariant -- it
+  wasn't. That was corrected separately (the step now scales by `SP_before`, not `WAD`; see
+  docs/PRICING.md's Deviation checks section), verified by
   tests exercising both guards against numeraire-denominated pairs, including two different
   numeraires bridged together.
 - `_portfolioManagerSwapXD` and `PortfolioManagerStrategyValidator._requireBalancedWithinTolerance`
