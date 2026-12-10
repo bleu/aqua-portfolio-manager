@@ -365,6 +365,19 @@ contract ArbitrageurFlashE2ETest is AquaE2EBase {
         uint256 fyndPulledAmount,
         uint256 fyndReturnAmount
     ) internal returns (IArbitrageur.FlashArbParams memory) {
+        return _flashParams(order, amountIn, minCurveAmountOut, fyndPulledAmount, fyndReturnAmount, 0);
+    }
+
+    /// @dev Same as the 5-arg overload above, with an explicit `minProfit` floor for tests that
+    ///      exercise `ArbitrageurProfitBelowMinimum` specifically.
+    function _flashParams(
+        ISwapVM.Order memory order,
+        uint256 amountIn,
+        uint256 minCurveAmountOut,
+        uint256 fyndPulledAmount,
+        uint256 fyndReturnAmount,
+        uint256 minProfit
+    ) internal returns (IArbitrageur.FlashArbParams memory) {
         deal(address(usdt), address(fyndRouter), fyndReturnAmount);
         return IArbitrageur.FlashArbParams({
             order: order,
@@ -375,7 +388,8 @@ contract ArbitrageurFlashE2ETest is AquaE2EBase {
             fyndTarget: address(fyndRouter),
             fyndSpender: address(fyndRouter),
             fyndCalldata: abi.encodeCall(MockFyndRouter.swap, (wbtc, usdt, fyndPulledAmount, fyndReturnAmount)),
-            deadline: uint40(block.timestamp + 60)
+            deadline: uint40(block.timestamp + 60),
+            minProfit: minProfit
         });
     }
 
@@ -401,6 +415,26 @@ contract ArbitrageurFlashE2ETest is AquaE2EBase {
         vm.prank(arbitrageurOwner);
         arbitrageur.sweep(address(usdt), expectedProfit, arbitrageurOwner);
         assertEq(usdt.balanceOf(arbitrageurOwner), expectedProfit, "owner must be able to sweep the profit out");
+    }
+
+    /// @dev Cyfrin finding: nothing previously bound the submitted transaction to the off-chain
+    ///      profitability check's own floor, so a stale or buggy check could submit a trade that
+    ///      only broke even or lost money net of gas. `minProfit` above the real 5% profit must
+    ///      revert instead of settling for less than the caller actually required.
+    function test_FlashArbitrageRevertsWhenProfitBelowMinProfit() public {
+        uint256 amountIn = 1_000e6;
+        (ISwapVM.Order memory order, uint256 quotedOut) = _setUpFlashArb(amountIn);
+
+        uint256 owed = amountIn;
+        uint256 fyndReturnAmount = (owed * 105) / 100; // same 5% profit as the happy-path test
+        uint256 actualProfit = fyndReturnAmount - owed;
+        uint256 minProfit = actualProfit + 1; // just out of reach
+        IArbitrageur.FlashArbParams memory params =
+            _flashParams(order, amountIn, quotedOut, quotedOut, fyndReturnAmount, minProfit);
+
+        vm.prank(arbitrageurOwner);
+        vm.expectRevert(abi.encodeWithSelector(IArbitrageur.ArbitrageurProfitBelowMinimum.selector, minProfit, actualProfit));
+        arbitrageur.executeFlashArbitrage(params);
     }
 
     function test_FlashArbitrageRevertsWhenFyndRouteReturnsInsufficientRepayment() public {

@@ -107,11 +107,13 @@ contract Arbitrageur is Ownable, IArbitrageur {
         uint256 owed = p.amountIn;
         uint256 gained = IERC20(p.tokenIn).balanceOf(address(this)) - balanceBeforeBorrow;
         require(gained >= owed, ArbitrageurInsufficientRepayment(owed, gained));
+        uint256 profit = gained - owed;
+        require(profit >= p.minProfit, ArbitrageurProfitBelowMinimum(p.minProfit, profit));
         POOL_MANAGER.sync(Currency.wrap(p.tokenIn));
         IERC20(p.tokenIn).safeTransfer(address(POOL_MANAGER), owed);
         POOL_MANAGER.settle();
 
-        emit FlashArbitrageExecuted(orderHash, p.tokenIn, p.tokenOut, p.amountIn, curveAmountOut, owed, gained - owed);
+        emit FlashArbitrageExecuted(orderHash, p.tokenIn, p.tokenOut, p.amountIn, curveAmountOut, owed, profit);
         return "";
     }
 

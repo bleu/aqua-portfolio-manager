@@ -43,6 +43,7 @@ export const arbitrageurAbi = [
           { name: "fyndSpender", type: "address" },
           { name: "fyndCalldata", type: "bytes" },
           { name: "deadline", type: "uint40" },
+          { name: "minProfit", type: "uint256" },
         ],
       },
     ],
