@@ -338,6 +338,25 @@ contract BasketScopeGuardTest is Test {
     }
 
     // ---------------------------------------------------------------------
+    // requireBoundToCaller (Cyfrin finding: pre-install self-check)
+    // ---------------------------------------------------------------------
+
+    /// @dev The real Safe this Guard is bound to must pass -- this is the call the setup guide
+    ///      now bundles immediately before `Safe.setGuard(address(this))`.
+    function test_RequireBoundToCallerSucceedsForItsOwnConfiguredSafe() public view {
+        guard.requireBoundToCaller();
+    }
+
+    /// @dev Any other caller -- including another Safe this Guard was mistakenly deployed for --
+    ///      must revert, so bundling this call before `setGuard` in the same atomic batch stops a
+    ///      mismatched Guard from ever actually being installed.
+    function test_RequireBoundToCallerRevertsForAnyOtherCaller() public {
+        vm.prank(address(0xBADBAD));
+        vm.expectRevert(abi.encodeWithSelector(IBasketScopeGuard.UnauthorizedCaller.selector, address(0xBADBAD)));
+        guard.requireBoundToCaller();
+    }
+
+    // ---------------------------------------------------------------------
     // Fuzz: cross-strategy invariant under randomized inputs
     // ---------------------------------------------------------------------
 

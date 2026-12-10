@@ -37,4 +37,9 @@ interface IBasketScopeGuard {
 
     /// @notice `basketOf[token] == 0` means the token is outside the declared universe.
     function basketOf(address token) external view returns (uint256);
+
+    /// @notice Reverts unless called by this Guard's own configured SAFE -- meant to run as the
+    ///         step immediately before `Safe.setGuard(address(this))` in the same atomic batch,
+    ///         so a Guard built for the wrong Safe address can never actually be installed.
+    function requireBoundToCaller() external view;
 }

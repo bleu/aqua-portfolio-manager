@@ -99,6 +99,14 @@ contract BasketScopeGuard is BaseGuard, IBasketScopeGuard {
         }
     }
 
+    /// @inheritdoc IBasketScopeGuard
+    /// @dev Deliberately the same check/error `checkTransaction`/`checkModuleTransaction` already
+    ///      use, exposed standalone so it can run before installation (bundled via the Safe's own
+    ///      `MultiSendCallOnly` immediately before `setGuard`), not only after it.
+    function requireBoundToCaller() external view {
+        require(msg.sender == SAFE, UnauthorizedCaller(msg.sender));
+    }
+
     /// @dev see ITransactionGuard/IModuleGuard
     function checkTransaction(
         address to,
