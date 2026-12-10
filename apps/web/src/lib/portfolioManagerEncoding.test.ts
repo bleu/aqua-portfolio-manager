@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  appendNonceToOrderData,
   appendNonceToProgram,
   buildArgs,
   buildOrder,
@@ -12,6 +13,7 @@ import {
   encodeOrder,
   isReshipOf,
   programByteLength,
+  programSlice,
   type Group,
 } from "./portfolioManagerEncoding";
 
@@ -45,8 +47,7 @@ const ROUTER = "0x3333333333333333333333333333333333333333" as const;
 const EXPECTED_ARGS = "0x0223c3460002000500070009000017d7840001000c0003000098968002faf080";
 const EXPECTED_PROGRAM = "0x00200223c3460002000500070009000017d7840001000c0003000098968002faf080";
 /** Golden vectors for buildOrder's real output: all four IMakerHooks callbacks enabled,
- *  targeted at ROUTER, no hook data -- the format buildOrder() always produces post-BLEUDEV-464.
- *  Captured via `forge test --match-test test_PrintGoldenVectorWithHooks -vv`. */
+ *  targeted at ROUTER, no hook data -- the format buildOrder() always produces now. */
 const EXPECTED_TRAITS_WITH_HOOKS = 43365494357953575453068813370360334735032231399116403818875408110559212601344n;
 const EXPECTED_DATA_WITH_HOOKS =
   "0x333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333300200223c3460002000500070009000017d7840001000c0003000098968002faf080";
@@ -88,6 +89,18 @@ describe("portfolioManagerEncoding", () => {
     expect(nonced.slice(6).startsWith(program.slice(6))).toBe(true);
     const originalArgsLength = Number.parseInt(program.slice(4, 6), 16);
     expect(Number.parseInt(nonced.slice(4, 6), 16)).toBe(originalArgsLength + 4);
+  });
+
+  it("appendNonceToOrderData leaves the hook-target prefix untouched and only grows the program past it", () => {
+    const program = buildProgram(GROUPS, FEE_BPS_PM, MAX_DEVIATION_BPS_PM);
+    const order = buildOrder(MAKER, program, ROUTER);
+    const newData = appendNonceToOrderData(order.traits, order.data, "0xdeadbeef");
+
+    const prefixHexChars = 80 * 2; // 4 x 20-byte hook targets, all pointed at ROUTER
+    expect(newData.slice(0, 2 + prefixHexChars)).toBe(order.data.slice(0, 2 + prefixHexChars));
+    expect(programSlice(order.traits, newData)).toBe(
+      appendNonceToProgram(programSlice(order.traits, order.data), "0xdeadbeef"),
+    );
   });
 
   it("decodeGroups is the exact reverse of buildArgs' group-encoding section", () => {

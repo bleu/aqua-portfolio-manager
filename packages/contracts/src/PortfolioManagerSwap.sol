@@ -33,10 +33,8 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap, IMakerHook
     using ContextLib for Context;
 
     /// @dev Set by preTransferIn/preTransferOut, cleared by the matching postTransferIn/
-    ///      postTransferOut -- brackets each transfer phase's own callback window independently.
-    ///      A taker-controlled callback that tries to nest a second swap for the same maker hits
-    ///      this lock in that second order's own pre-hook and reverts, instead of completing
-    ///      against this order's already-fixed, now-stale price.
+    ///      postTransferOut -- see ADR-0019 for why nesting a second order for the same maker
+    ///      hits this lock instead of completing against a stale price.
     mapping(address maker => bool locked) private _crossOrderLocked;
 
     /// @dev Aqua.ship() does not enforce validation. The opcode checks this validator's attestation.

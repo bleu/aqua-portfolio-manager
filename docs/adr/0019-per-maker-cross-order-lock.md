@@ -42,6 +42,15 @@ this never self-blocks. A taker callback that tries to nest a second order for t
 hits the lock in that second order's own pre-hook and reverts the whole nested call -- regardless
 of which specific order it is, since the lock is keyed by maker, not by order hash.
 
+All four hooks are required, not just one pre/post pair: `SwapVM.swap()` lets the **taker**
+choose, via `isFirstTransferFromTaker`, whether a given swap runs `_transferIn` before
+`_transferOut` or the reverse -- the maker's own order has no say in which phase goes first. A
+lock that only bracketed one phase (e.g. `preTransferIn`..`postTransferOut`) would leave the
+other phase's own taker-callback window completely unguarded whenever a taker picks the ordering
+that runs that phase first, and would leave `_crossOrderLocked[maker]` stuck `true` forever once
+the phase that was supposed to clear it has already run before the phase that sets it. Bracketing
+each phase independently works under either ordering.
+
 Access control: `swap-vm` invokes a hook target with a genuine external call
 (`target.preTransferIn(...)`). Since every hook target here is the router's own deployed
 address, `msg.sender` inside the hook equals `address(this)` -- `require(msg.sender ==
@@ -84,6 +93,18 @@ strategy.
   through the hook-aware `appendNonceToOrderData` helper, not by appending directly to `data` --
   appending a nonce without accounting for the hook-target prefix would corrupt the program
   bytes for any order built after this change.
+- **The lock is opt-in per order, not enforced on-chain.** Nothing in `PortfolioManagerSwap` or
+  `PortfolioManagerStrategyValidator` requires a shipped order to carry the four hooks --
+  `SwapVM._transferIn`/`_transferOut` only invoke a maker hook when that specific order's own
+  traits declare it. A maker whose strategies were all shipped before this change (hooks off) is
+  still exposed to the original exploit until each one is reshipped under the new format; so is
+  any strategy shipped by a client other than this app's own encoder. Making the hooks mandatory
+  at attestation time was considered and rejected for this change: every existing swap test in
+  this repo ships orders with hooks off, and every already-shipped, hooks-off strategy would lose
+  the ability to swap at all the moment that check went live, until individually reshipped --
+  trading one exploit window for an outright, unplanned service interruption on live capital.
+  Closing this gap needs its own migration plan (re-shipping existing strategies under
+  `docs/guides/re-shipping-existing-strategies.md`), not a drive-by validator check.
 
 ## References
 

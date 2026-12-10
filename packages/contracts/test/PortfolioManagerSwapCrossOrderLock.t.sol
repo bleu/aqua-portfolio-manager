@@ -15,7 +15,7 @@ import {IPortfolioManagerSwap} from "../src/interfaces/IPortfolioManagerSwap.sol
 
 /// @dev A taker whose preTransferInCallback, instead of just delivering the swap's input token
 ///      like MockTaker's own, tries to execute a second, independently shipped order for the
-///      same maker mid-settlement -- the exact nested-order attack BLEUDEV-464 closes.
+///      same maker mid-settlement -- the exact nested-order attack ADR-0019's lock closes.
 contract MaliciousNestedTaker is MockTaker {
     ISwapVM.Order private nestedOrder;
     address private nestedTokenIn;
@@ -60,10 +60,10 @@ contract MaliciousNestedTaker is MockTaker {
 }
 
 /// @notice Proves the per-maker cross-order lock (PortfolioManagerSwap's IMakerHooks
-///         implementation) actually closes the nested-order exploit Cyfrin flagged as
-///         BLEUDEV-464: a taker-controlled callback running a second, independently shipped
-///         order for the same maker before the first order's settlement finishes, pricing that
-///         second leg against balances the first leg has already stale-priced against.
+///         implementation, see ADR-0019) closes the nested-order exploit: a taker-controlled
+///         callback running a second, independently shipped order for the same maker before the
+///         first order's settlement finishes, pricing that second leg against balances the first
+///         leg has already stale-priced against.
 contract PortfolioManagerSwapCrossOrderLockTest is PortfolioManagerSwapMultiTokenGroupsTest {
     /// @dev Same shape as the base file's _buildOrderWithGroups, but with all four IMakerHooks
     ///      callbacks enabled and targeted at `router` -- the real production order shape this
@@ -147,5 +147,29 @@ contract PortfolioManagerSwapCrossOrderLockTest is PortfolioManagerSwapMultiToke
             abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapCrossOrderLocked.selector, maker)
         );
         nestedTaker.swap(order1, address(tokenC), address(tokenA), 1_000e18, outerTakerData);
+    }
+
+    /// @notice A hooked order's own sequential transfer phases must never self-block, and a
+    ///         second, independent hooked order for the same maker must still settle normally in
+    ///         a later, non-nested call -- the lock only ever blocks a callback that nests a swap
+    ///         while another one for the same maker is still mid-settlement.
+    function test_HookedOrdersSettleNormallyWithNoFalseSelfBlock() public {
+        ISwapVM.Order memory order1 = _hookedOrder(5e6, 0);
+        ISwapVM.Order memory order2 = _hookedOrder(5e6, 50_000_000);
+
+        _shipOrder(order1, 50_000e18, 50_000e18, 100_000e18);
+        _shipOrder(order2, 50_000e18, 50_000e18, 100_000e18);
+
+        MockTaker plainTaker = new MockTaker(aqua, router, address(this));
+
+        bytes memory takerData1 = _takerData(address(plainTaker), true);
+        tokenC.mint(address(plainTaker), 1_000e18);
+        (, uint256 out1) = plainTaker.swap(order1, address(tokenC), address(tokenA), 1_000e18, takerData1);
+        assertGt(out1, 0, "a hooked order's own IN/OUT phases must settle normally");
+
+        bytes memory takerData2 = _takerData(address(plainTaker), true);
+        tokenC.mint(address(plainTaker), 1_000e18);
+        (, uint256 out2) = plainTaker.swap(order2, address(tokenC), address(tokenA), 1_000e18, takerData2);
+        assertGt(out2, 0, "a second, independent hooked order for the same maker must also settle normally");
     }
 }

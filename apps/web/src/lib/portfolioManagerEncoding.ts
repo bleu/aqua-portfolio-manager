@@ -125,15 +125,10 @@ export type Order = {
   data: Hex;
 };
 
-/** Port of MakerTraitsLib.build() for this app's fixed maker-traits configuration: no WETH-unwrap,
- *  useAquaInsteadOfSignature=true, receiver=address(0) -- but all four IMakerHooks callbacks
- *  enabled, pointed at `router` with no hook data, so PortfolioManagerSwap's own cross-order lock
- *  (see that contract's preTransferIn/postTransferIn/preTransferOut/postTransferOut) actually
- *  runs for every order this app builds. Every target equals `router` (never the maker, never
- *  zero), so MakerTraitsLib treats all four as "has an explicit target" and writes 20 bytes per
- *  hook into `data` ahead of the program -- see
- *  packages/contracts/lib/swap-vm/src/libs/MakerTraits.sol for the general-case layout this
- *  specializes (empty hookData, identical target on all four slots). */
+/** Port of MakerTraitsLib.build(), fixed to this app's own configuration (no WETH-unwrap,
+ *  useAquaInsteadOfSignature=true, receiver=address(0)) plus all four IMakerHooks callbacks
+ *  targeted at `router`, so PortfolioManagerSwap's cross-order lock (ADR-0019) runs for every
+ *  order this app builds. See MakerTraits.sol for the general-case layout this specializes. */
 const USE_AQUA_INSTEAD_OF_SIGNATURE_BIT_FLAG = 1n << 254n;
 const HAS_PRE_TRANSFER_IN_HOOK_BIT_FLAG = 1n << 252n;
 const HAS_POST_TRANSFER_IN_HOOK_BIT_FLAG = 1n << 251n;
@@ -200,9 +195,8 @@ const ORDER_DATA_SLICE_INDEX_MASK = 0xffffn;
 
 /** Where the program bytes start inside `order.data`, read the same way
  *  MakerTraitsLib.program()/_getOffset() reads it on-chain: the fourth packed 16-bit index
- *  (`index3`), 0 for an order with no hooks (the whole legacy format this app built before
- *  BLEUDEV-464 -- data IS the program), 80 for every order buildOrder makes now (4 x 20-byte
- *  hook targets ahead of it). */
+ *  (`index3`) -- 0 for a legacy order with no hooks (data IS the program), 80 for every order
+ *  buildOrder makes now (4 x 20-byte hook targets ahead of it). */
 function programStartOffset(traits: bigint): number {
   return Number((traits >> ORDER_DATA_PROGRAM_START_BIT_OFFSET) & ORDER_DATA_SLICE_INDEX_MASK);
 }

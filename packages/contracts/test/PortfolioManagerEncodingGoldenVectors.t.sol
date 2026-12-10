@@ -71,9 +71,9 @@ contract PortfolioManagerEncodingGoldenVectorsTest is Test {
     }
 
     /// @dev Same inputs as test_PrintGoldenVector, but with the four IMakerHooks callbacks
-    ///      enabled and targeted at `router` -- this is the format buildOrder() in
-    ///      apps/web/src/lib/portfolioManagerEncoding.ts actually produces post-BLEUDEV-464, since
-    ///      every order this app builds now carries the cross-order lock's hooks.
+    ///      enabled and targeted at `router` -- the format buildOrder() in
+    ///      apps/web/src/lib/portfolioManagerEncoding.ts produces now that every order this app
+    ///      builds carries the cross-order lock's hooks (ADR-0019).
     function test_PrintGoldenVectorWithHooks() public pure {
         PortfolioManagerArgsCodec.Group[] memory groups = new PortfolioManagerArgsCodec.Group[](2);
 
