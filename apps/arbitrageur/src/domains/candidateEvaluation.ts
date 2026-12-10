@@ -252,6 +252,7 @@ export async function evaluateStrategy(
       fyndSpender: fyndQuote.spender,
       fyndCalldata: fyndQuote.calldata,
       minCurveAmountOut,
+      minProfit: profitFloorInTokenIn,
       deadline,
       stateVersion,
       retryCount,

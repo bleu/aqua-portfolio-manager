@@ -35,7 +35,8 @@ contract ArbitrageurTest is Test {
             fyndTarget: address(0),
             fyndSpender: address(0),
             fyndCalldata: "",
-            deadline: 0
+            deadline: 0,
+            minProfit: 0
         });
 
         address stranger = makeAddr("stranger");

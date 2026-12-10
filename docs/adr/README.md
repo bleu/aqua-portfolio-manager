@@ -26,3 +26,4 @@ Follow the [documentation style](../STYLE.md).
 | [0016](0016-per-trade-deviation-step-cap.md) | Cap per-trade deviation step instead of gating on pre-trade state | Accepted |
 | [0017](0017-numeraire-member-and-raw-price-reuse.md) | Let each group have its own numeraire member; fetch each feed once per swap | Accepted |
 | [0018](0018-registry-indexed-member-with-per-feed-staleness.md) | Reference tokens and feeds by registry index, with maxStaleness set per feed | Accepted |
+| [0019](0019-per-maker-cross-order-lock.md) | Lock cross-order settlement per maker using IMakerHooks | Accepted |

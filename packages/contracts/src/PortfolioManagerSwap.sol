@@ -6,6 +6,7 @@ pragma solidity 0.8.30;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Context, ContextLib} from "swap-vm/libs/VM.sol";
 import {Fee, BPS as FEE_BPS} from "swap-vm/instructions/Fee.sol";
+import {IMakerHooks} from "swap-vm/interfaces/IMakerHooks.sol";
 import {IPortfolioManagerSwap} from "./interfaces/IPortfolioManagerSwap.sol";
 import {IPortfolioManagerStrategyValidator} from "./interfaces/IPortfolioManagerStrategyValidator.sol";
 import {PortfolioManagerArgsCodec} from "./utils/PortfolioManagerArgsCodec.sol";
@@ -28,10 +29,13 @@ import {FixedPointMath} from "./utils/FixedPointMath.sol";
 ///      All three fee transfers are inside this opcode so programs cannot omit a separate fee instruction.
 ///      Collection remains best-effort. Fee inheritance supplies the Aqua reference, scale, and skipped-fee event.
 ///      See docs/PRICING.md for formulas and units.
-abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
+abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap, IMakerHooks {
     using ContextLib for Context;
 
-    uint256 private constant WAD = FixedPointMath.WAD;
+    /// @dev Set by preTransferIn/preTransferOut, cleared by the matching postTransferIn/
+    ///      postTransferOut -- see ADR-0019 for why nesting a second order for the same maker
+    ///      hits this lock instead of completing against a stale price.
+    mapping(address maker => bool locked) private _crossOrderLocked;
 
     /// @dev Aqua.ship() does not enforce validation. The opcode checks this validator's attestation.
     IPortfolioManagerStrategyValidator private immutable STRATEGY_VALIDATOR;
@@ -81,6 +85,14 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         SEQUENCER_UPTIME_FEED = AggregatorV3Interface(sequencerUptimeFeed);
         TOKEN_REGISTRY = PortfolioManagerTokenRegistry(tokenRegistry);
         FEED_REGISTRY = PortfolioManagerFeedRegistry(feedRegistry);
+        // The validator attests a strategy's compact token/feed indices through its own registry
+        // references; this contract prices swaps by resolving the same indices through TOKEN_
+        // REGISTRY/FEED_REGISTRY above. Those must be the exact same deployed instances, or an
+        // attested strategy's indices mean one thing at attest time and another at swap time.
+        require(
+            STRATEGY_VALIDATOR.tokenRegistry() == tokenRegistry && STRATEGY_VALIDATOR.feedRegistry() == feedRegistry,
+            PortfolioManagerSwapRegistryMismatch()
+        );
         PROTOCOL_ADMIN = protocolAdmin;
         OPERATOR = operator;
         REVENUE_SHARE_ADMIN = revenueShareAdmin;
@@ -159,6 +171,82 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     ///         protocol fee. Mutable by REVENUE_SHARE_ADMIN.
     function revenueShareRateBps() external view returns (uint32) {
         return fees[uint256(FeeRole.RevenueShare)].rateBps;
+    }
+
+    /// @dev Only this contract's own swap-processing code ever legitimately calls these four --
+    ///      SwapVM invokes a hook target directly (`target.preTransferIn(...)`), so when an
+    ///      order's hook target is this contract's own address, msg.sender inside the hook is
+    ///      this contract itself. A direct external call from anyone else is rejected instead of
+    ///      silently manipulating another maker's lock state.
+    modifier onlySelf() {
+        _requireSelf();
+        _;
+    }
+
+    function _requireSelf() private view {
+        require(msg.sender == address(this), PortfolioManagerSwapOnlySelf());
+    }
+
+    /// @inheritdoc IMakerHooks
+    function preTransferIn(
+        address maker,
+        address,
+        address,
+        address,
+        uint256,
+        uint256,
+        bytes32,
+        bytes calldata,
+        bytes calldata
+    ) external onlySelf {
+        require(!_crossOrderLocked[maker], PortfolioManagerSwapCrossOrderLocked(maker));
+        _crossOrderLocked[maker] = true;
+    }
+
+    /// @inheritdoc IMakerHooks
+    function postTransferIn(
+        address maker,
+        address,
+        address,
+        address,
+        uint256,
+        uint256,
+        bytes32,
+        bytes calldata,
+        bytes calldata
+    ) external onlySelf {
+        _crossOrderLocked[maker] = false;
+    }
+
+    /// @inheritdoc IMakerHooks
+    function preTransferOut(
+        address maker,
+        address,
+        address,
+        address,
+        uint256,
+        uint256,
+        bytes32,
+        bytes calldata,
+        bytes calldata
+    ) external onlySelf {
+        require(!_crossOrderLocked[maker], PortfolioManagerSwapCrossOrderLocked(maker));
+        _crossOrderLocked[maker] = true;
+    }
+
+    /// @inheritdoc IMakerHooks
+    function postTransferOut(
+        address maker,
+        address,
+        address,
+        address,
+        uint256,
+        uint256,
+        bytes32,
+        bytes calldata,
+        bytes calldata
+    ) external onlySelf {
+        _crossOrderLocked[maker] = false;
     }
 
     /// @param args Group configuration, LP fee, and deviation limit encoded by PortfolioManagerArgsCodec.
@@ -306,9 +394,14 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         uint256 totalFeeAmount;
         for (uint256 i = 0; i < 3; i++) {
             uint32 bps = PortfolioManagerFee.shareBps(feeBps, fees[i].rateBps);
-            amounts[i] = FixedPointMath.mulDivDown(fullAmountIn, bps, FEE_BPS);
+            amounts[i] = _dustSafeShare(fullAmountIn, bps, FEE_BPS);
             totalFeeAmount += amounts[i];
         }
+        // _dustSafeShare's per-role floor isn't bounded by fullAmountIn the way a plain
+        // mulDivDown sum would be -- reject outright rather than underflow this subtraction.
+        require(
+            totalFeeAmount < fullAmountIn, PortfolioManagerSwapAmountTooSmallForFeeFloor(fullAmountIn, totalFeeAmount)
+        );
         uint256 netAmountIn = fullAmountIn - totalFeeAmount;
 
         uint256 curveAmountInValueWad = FixedPointMath.mulDivDown(netAmountIn, tokenInPriceWad, tokenInUnit);
@@ -355,10 +448,18 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
 
         uint256 totalFeeAmount;
         for (uint256 i = 0; i < 3; i++) {
-            amounts[i] = FixedPointMath.mulDivDown(cleanAmountIn, bpsPerRole[i], netBps);
+            amounts[i] = _dustSafeShare(cleanAmountIn, bpsPerRole[i], netBps);
             totalFeeAmount += amounts[i];
         }
         amountIn = cleanAmountIn + totalFeeAmount;
+    }
+
+    /// @dev Plain `mulDivDown` floors a positive-rate role's cut to zero on a small enough
+    ///      `amount`. Rounds up to 1 instead, but only when `bps` is actually positive -- a role
+    ///      at 0% (e.g. the operator fee at launch) must still pay exactly zero.
+    function _dustSafeShare(uint256 amount, uint32 bps, uint256 denominator) private pure returns (uint256 share) {
+        share = FixedPointMath.mulDivDown(amount, bps, denominator);
+        if (share == 0 && bps > 0 && amount > 0) share = 1;
     }
 
     /// @dev ADR-0016: caps how far this trade itself moves the pair, not the pair's starting
@@ -367,6 +468,9 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
     ///      more than maxDeviationBps away from where it started, in either direction. Split out
     ///      from _portfolioManagerSwapXd, and recomputes spBefore here instead of taking it as a
     ///      param, to keep that function under the stack-depth limit.
+    /// @dev `stepBps` scales by `spBefore`, not a fixed WAD, so it reads the move's size relative
+    ///      to where the pair started -- scale-invariant across numeraires. See docs/PRICING.md's
+    ///      Deviation checks section for why a fixed-WAD scale isn't.
     function _requireWithinDeviationStep(
         PortfolioManagerPricing.PoolState memory quote,
         uint256 curveAmountInValueWad,
@@ -374,6 +478,9 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
         uint32 maxDeviationBps
     ) private pure {
         uint256 spBefore = PortfolioManagerPricing.spotPrice(quote);
+        // A relative step is undefined against a zero baseline -- treat it as the maximum
+        // possible deviation (always rejected) instead of dividing by zero below.
+        require(spBefore > 0, PortfolioManagerSwapExcessivePriceDeviation(spBefore, maxDeviationBps));
         PortfolioManagerPricing.PoolState memory postQuote = PortfolioManagerPricing.PoolState({
             balanceIn: quote.balanceIn + curveAmountInValueWad,
             balanceOut: quote.balanceOut - curveAmountOutValueWad,
@@ -382,9 +489,8 @@ abstract contract PortfolioManagerSwap is Fee, IPortfolioManagerSwap {
             feeWad: quote.feeWad
         });
         uint256 spAfter = PortfolioManagerPricing.spotPrice(postQuote);
-        uint256 stepBps = FixedPointMath.mulDivDown(
-            spAfter > spBefore ? spAfter - spBefore : spBefore - spAfter, PortfolioManagerArgsCodec.PM_BPS, WAD
-        );
+        uint256 delta = spAfter > spBefore ? spAfter - spBefore : spBefore - spAfter;
+        uint256 stepBps = FixedPointMath.mulDivDown(delta, PortfolioManagerArgsCodec.PM_BPS, spBefore);
         require(stepBps <= maxDeviationBps, PortfolioManagerSwapExcessivePriceDeviation(spAfter, maxDeviationBps));
     }
 

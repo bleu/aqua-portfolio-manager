@@ -33,6 +33,7 @@ export async function buildFlashArbParams(db: Db, candidateId: string): Promise<
       fyndSpender: candidate.fyndSpender as Address,
       fyndCalldata: candidate.fyndCalldata as Hex,
       deadline: Number(candidate.deadline),
+      minProfit: candidate.minProfit,
     },
   };
 }

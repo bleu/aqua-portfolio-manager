@@ -46,6 +46,15 @@ contract PortfolioManagerPricingTest is Test {
         this._spotPrice(q);
     }
 
+    /// @dev Both balances are nonzero (the only guard `spotPrice` itself enforces), but their
+    ///      ratio is small enough to floor to exactly 0 under WAD precision. Callers that divide
+    ///      by `spotPrice`'s result (e.g. PortfolioManagerSwap._requireWithinDeviationStep's
+    ///      relative deviation check) must guard against this zero themselves.
+    function test_SpotPriceCanFloorToZeroForExtremelySkewedNonzeroBalances() public pure {
+        PortfolioManagerPricing.PoolState memory q = _quote(1, 1e36, 0.5e18, 0.5e18, 0);
+        assertEq(PortfolioManagerPricing.spotPrice(q), 0);
+    }
+
     function test_EqualWeightExactInMatchesPlainXyk() public pure {
         // Equal weights use the exact exponent == WAD shortcut.
         uint256 balanceIn = 100_000e18;

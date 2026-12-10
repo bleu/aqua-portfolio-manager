@@ -21,8 +21,9 @@ This equals `keccak256(strategy)` when `strategy = abi.encode(order)`.
 3. Finalize the PM order for this Safe.
 4. Deploy `BasketScopeGuard` with the Aqua address, Safe address, strategy hash, and token-to-group mapping.
 5. Install it with `Safe.setGuard(guardAddress)` before shipping a strategy.
-6. Fund the Safe with the declared tokens.
-7. Approve Aqua to transfer each declared token from the Safe.
+6. Bundle the Guard's own `requireBoundToCaller()` as the call immediately before `setGuard` in the same `MultiSendCallOnly` batch, executed from the Safe: a Guard accidentally deployed with the wrong Safe address then reverts the whole batch before `setGuard` ever runs, instead of installing successfully and permanently blocking this Safe's own owner-recovery path.
+7. Fund the Safe with the declared tokens.
+8. Approve Aqua to transfer each declared token from the Safe.
 
 Choose approvals and ledger amounts that cover the intended trades.
 The wallet's real balances and Aqua's ledger limits are separate constraints.
