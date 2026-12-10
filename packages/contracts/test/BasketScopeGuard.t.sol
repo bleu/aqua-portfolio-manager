@@ -81,9 +81,7 @@ contract BasketScopeGuardTest is Test {
         basketIds[1] = 2;
         basketIds[2] = 2;
 
-        vm.expectRevert(
-            abi.encodeWithSelector(IBasketScopeGuard.ConflictingBasketAssignment.selector, tokenA, 1, 2)
-        );
+        vm.expectRevert(abi.encodeWithSelector(IBasketScopeGuard.ConflictingBasketAssignment.selector, tokenA, 1, 2));
         new BasketScopeGuard(address(aqua), address(this), pmStrategyHash, TRUSTED_PM_ROUTER, tokens, basketIds);
     }
 

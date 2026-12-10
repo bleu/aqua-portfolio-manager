@@ -58,7 +58,9 @@ contract PortfolioManagerFeedRegistryTest is Test {
     function test_RegisterRevertsForMaxStalenessAboveCeiling() public {
         uint32 tooHigh = 7 days + 1;
         vm.expectRevert(
-            abi.encodeWithSelector(PortfolioManagerFeedRegistry.PortfolioManagerFeedRegistryMaxStalenessTooHigh.selector, tooHigh)
+            abi.encodeWithSelector(
+                PortfolioManagerFeedRegistry.PortfolioManagerFeedRegistryMaxStalenessTooHigh.selector, tooHigh
+            )
         );
         registry.register(feedA, tooHigh);
     }

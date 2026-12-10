@@ -62,9 +62,7 @@ contract PortfolioManagerFeedRegistry is Ownable2Step {
     function register(address feed, uint32 maxStaleness) external onlyOwner returns (uint16 index) {
         require(feed != address(0), PortfolioManagerFeedRegistryZeroAddress());
         require(maxStaleness != 0, PortfolioManagerFeedRegistryZeroMaxStaleness());
-        require(
-            maxStaleness <= MAX_STALENESS_CEILING, PortfolioManagerFeedRegistryMaxStalenessTooHigh(maxStaleness)
-        );
+        require(maxStaleness <= MAX_STALENESS_CEILING, PortfolioManagerFeedRegistryMaxStalenessTooHigh(maxStaleness));
         require(feedsByIndex.length <= type(uint16).max, PortfolioManagerFeedRegistryFull());
         index = uint16(feedsByIndex.length);
         feedsByIndex.push(FeedEntry({feed: feed, maxStaleness: maxStaleness}));

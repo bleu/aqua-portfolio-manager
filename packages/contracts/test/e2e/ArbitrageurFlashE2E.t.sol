@@ -433,7 +433,9 @@ contract ArbitrageurFlashE2ETest is AquaE2EBase {
             _flashParams(order, amountIn, quotedOut, quotedOut, fyndReturnAmount, minProfit);
 
         vm.prank(arbitrageurOwner);
-        vm.expectRevert(abi.encodeWithSelector(IArbitrageur.ArbitrageurProfitBelowMinimum.selector, minProfit, actualProfit));
+        vm.expectRevert(
+            abi.encodeWithSelector(IArbitrageur.ArbitrageurProfitBelowMinimum.selector, minProfit, actualProfit)
+        );
         arbitrageur.executeFlashArbitrage(params);
     }
 

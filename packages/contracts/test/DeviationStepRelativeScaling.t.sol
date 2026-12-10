@@ -27,28 +27,31 @@ contract DeviationStepRelativeScalingTest is PortfolioManagerSwapMultiTokenGroup
         g[1] = PortfolioManagerArgsCodec.Group({weight: 0.5e18, members: c});
         MockAggregatorV3 bridge = new MockAggregatorV3(18, 2_000e18, block.timestamp);
         PortfolioManagerArgsCodec.Bridge[] memory bridges = new PortfolioManagerArgsCodec.Bridge[](1);
-        bridges[0] = PortfolioManagerArgsCodec.Bridge({groupA: 0, groupB: 1, feed: address(bridge), maxStaleness: 1 hours});
+        bridges[0] =
+            PortfolioManagerArgsCodec.Bridge({groupA: 0, groupB: 1, feed: address(bridge), maxStaleness: 1 hours});
         bytes memory program = PortfolioManagerProgramBuilder.build(g, 5_000_000, maxDeviationBps, bridges);
-        order = MakerTraitsLib.build(MakerTraitsLib.Args({
-            maker: maker,
-            shouldUnwrapWeth: false,
-            useAquaInsteadOfSignature: true,
-            allowZeroAmountIn: false,
-            receiver: address(0),
-            hasPreTransferInHook: false,
-            hasPostTransferInHook: false,
-            hasPreTransferOutHook: false,
-            hasPostTransferOutHook: false,
-            preTransferInTarget: address(0),
-            preTransferInData: "",
-            postTransferInTarget: address(0),
-            postTransferInData: "",
-            preTransferOutTarget: address(0),
-            preTransferOutData: "",
-            postTransferOutTarget: address(0),
-            postTransferOutData: "",
-            program: program
-        }));
+        order = MakerTraitsLib.build(
+            MakerTraitsLib.Args({
+                maker: maker,
+                shouldUnwrapWeth: false,
+                useAquaInsteadOfSignature: true,
+                allowZeroAmountIn: false,
+                receiver: address(0),
+                hasPreTransferInHook: false,
+                hasPostTransferInHook: false,
+                hasPreTransferOutHook: false,
+                hasPostTransferOutHook: false,
+                preTransferInTarget: address(0),
+                preTransferInData: "",
+                postTransferInTarget: address(0),
+                postTransferInData: "",
+                preTransferOutTarget: address(0),
+                preTransferOutData: "",
+                postTransferOutTarget: address(0),
+                postTransferOutData: "",
+                program: program
+            })
+        );
     }
 
     /// @dev Same shape as `_crossNumeraireOrder`, but with an extreme bridge rate so the pair's
@@ -66,28 +69,31 @@ contract DeviationStepRelativeScalingTest is PortfolioManagerSwapMultiTokenGroup
         // (1 tokenA = 1e48 tokenC) -- not 1e18x smaller, unlike a plain human-readable number.
         MockAggregatorV3 bridge = new MockAggregatorV3(18, 1e48, block.timestamp);
         PortfolioManagerArgsCodec.Bridge[] memory bridges = new PortfolioManagerArgsCodec.Bridge[](1);
-        bridges[0] = PortfolioManagerArgsCodec.Bridge({groupA: 0, groupB: 1, feed: address(bridge), maxStaleness: 1 hours});
+        bridges[0] =
+            PortfolioManagerArgsCodec.Bridge({groupA: 0, groupB: 1, feed: address(bridge), maxStaleness: 1 hours});
         bytes memory program = PortfolioManagerProgramBuilder.build(g, 5_000_000, maxDeviationBps, bridges);
-        order = MakerTraitsLib.build(MakerTraitsLib.Args({
-            maker: maker,
-            shouldUnwrapWeth: false,
-            useAquaInsteadOfSignature: true,
-            allowZeroAmountIn: false,
-            receiver: address(0),
-            hasPreTransferInHook: false,
-            hasPostTransferInHook: false,
-            hasPreTransferOutHook: false,
-            hasPostTransferOutHook: false,
-            preTransferInTarget: address(0),
-            preTransferInData: "",
-            postTransferInTarget: address(0),
-            postTransferInData: "",
-            preTransferOutTarget: address(0),
-            preTransferOutData: "",
-            postTransferOutTarget: address(0),
-            postTransferOutData: "",
-            program: program
-        }));
+        order = MakerTraitsLib.build(
+            MakerTraitsLib.Args({
+                maker: maker,
+                shouldUnwrapWeth: false,
+                useAquaInsteadOfSignature: true,
+                allowZeroAmountIn: false,
+                receiver: address(0),
+                hasPreTransferInHook: false,
+                hasPostTransferInHook: false,
+                hasPreTransferOutHook: false,
+                hasPostTransferOutHook: false,
+                preTransferInTarget: address(0),
+                preTransferInData: "",
+                postTransferInTarget: address(0),
+                postTransferInData: "",
+                preTransferOutTarget: address(0),
+                preTransferOutData: "",
+                postTransferOutTarget: address(0),
+                postTransferOutData: "",
+                program: program
+            })
+        );
     }
 
     function _shipExtremeSkewOrder(ISwapVM.Order memory order) internal {
