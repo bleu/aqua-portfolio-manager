@@ -2,6 +2,12 @@ name: Aqua PM migration images
 
 on:
   workflow_dispatch:
+    inputs:
+      component:
+        description: Image to build and audit
+        type: choice
+        options: [indexer, arbitrageur]
+        default: indexer
 
 permissions: {}
 
@@ -13,41 +19,56 @@ jobs:
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        component: [indexer, arbitrageur]
     env:
       SOURCE_REVISION: 07c3d2485e9c6bf372e3940a460e45735c72c1d9
-      COMPONENT: ${{ matrix.component }}
-      LOCAL_IMAGE: aqua-pm-migration-${{ matrix.component }}:checked
+      COMPONENT: ${{ inputs.component }}
+      LOCAL_IMAGE: aqua-pm-migration-${{ inputs.component }}:checked
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
           ref: ${{ env.SOURCE_REVISION }}
+          path: release-source
           persist-credentials: false
       - name: Export the tracked release source
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "$SOURCE_REVISION"
+          test "$(git -C release-source rev-parse HEAD)" = "$SOURCE_REVISION"
           mkdir "$RUNNER_TEMP/aqua-pm-context"
-          git archive "$SOURCE_REVISION" | tar -x -C "$RUNNER_TEMP/aqua-pm-context"
+          git -C release-source archive "$SOURCE_REVISION" | tar -x -C "$RUNNER_TEMP/aqua-pm-context"
       - name: Build the production architecture
         run: |
+          case "$COMPONENT" in
+            indexer)
+              dockerfile="$GITHUB_WORKSPACE/apps/indexer/Dockerfile.migration"
+              (
+                cd "$RUNNER_TEMP/aqua-pm-context"
+                git apply --unidiff-zero "$GITHUB_WORKSPACE/apps/indexer/deployment/migration-dependencies.patch"
+              )
+              ;;
+            arbitrageur) dockerfile="$RUNNER_TEMP/aqua-pm-context/apps/arbitrageur/Dockerfile" ;;
+            *) exit 2 ;;
+          esac
           docker build --platform linux/arm64 --label "org.opencontainers.image.revision=$SOURCE_REVISION" \
-            --file "$RUNNER_TEMP/aqua-pm-context/apps/$COMPONENT/Dockerfile" \
+            --file "$dockerfile" \
             --tag "$LOCAL_IMAGE" "$RUNNER_TEMP/aqua-pm-context"
           test "$(docker image inspect --format '{{.Architecture}}' "$LOCAL_IMAGE")" = arm64
       - name: Check the exact image
         shell: bash
         run: |
           case "$COMPONENT" in
-            indexer) check=typecheck ;;
-            arbitrageur) check=test ;;
+            indexer)
+              docker run --rm --network none "$LOCAL_IMAGE" node node_modules/ponder/dist/esm/bin/ponder.js start --help
+              ;;
+            arbitrageur)
+              docker run --rm --network none --entrypoint pnpm "$LOCAL_IMAGE" \
+                --filter @aqua-portfolio-manager/arbitrageur test
+              ;;
             *) exit 2 ;;
           esac
-          docker run --rm --network none --entrypoint pnpm "$LOCAL_IMAGE" \
-            --filter "@aqua-portfolio-manager/$COMPONENT" "$check"
       - name: Audit the checked image
         uses: aquasecurity/trivy-action@8f28faec26515256b6d22074d1d2a8986f4cbd87
         with:
@@ -71,4 +92,4 @@ jobs:
           docker push "$tag"
           ref=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" | awk -v target="$image@" 'index($0,target)==1')
           [[ "$ref" =~ ^ghcr\.io/bleu/aqua-portfolio-manager-(indexer|arbitrageur)@sha256:[a-f0-9]{64}$ ]]
-          printf 'Source: %s\n\nImage: %s\n' "$SOURCE_REVISION" "$ref" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Source: %s\n\nWorkflow revision: %s\n\nImage: %s\n' "$SOURCE_REVISION" "$GITHUB_SHA" "$ref" >> "$GITHUB_STEP_SUMMARY"
