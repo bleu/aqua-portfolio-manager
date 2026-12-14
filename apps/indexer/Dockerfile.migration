@@ -29,6 +29,7 @@ RUN apt-get update \
  && apt-get upgrade -y \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
+COPY --from=build /runtime/pnpm-workspace.yaml /repo/pnpm-workspace.yaml
 WORKDIR /repo/apps/indexer
 COPY --from=build --chown=1000:1000 /runtime/node_modules /repo/node_modules
 COPY --from=build --chown=1000:1000 /runtime/apps/indexer/node_modules ./node_modules
