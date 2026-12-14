@@ -16,7 +16,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/indexer/package.json ./apps/indexer/
 COPY packages/addresses/package.json ./packages/addresses/
 RUN pnpm --filter @aqua-portfolio-manager/indexer... install --prod --frozen-lockfile --offline --ignore-scripts \
- && cp -a /repo/packages/addresses/dist ./packages/addresses/
+ && cp -a /repo/packages/addresses/dist /repo/packages/addresses/base-mainnet.json ./packages/addresses/
 
 COPY --from=esbuild /go/bin/esbuild /tmp/esbuild
 RUN path=/runtime/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bin/esbuild \
