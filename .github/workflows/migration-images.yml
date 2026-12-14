@@ -1,0 +1,74 @@
+name: Aqua PM migration images
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [indexer, arbitrageur]
+    env:
+      SOURCE_REVISION: 07c3d2485e9c6bf372e3940a460e45735c72c1d9
+      COMPONENT: ${{ matrix.component }}
+      LOCAL_IMAGE: aqua-pm-migration-${{ matrix.component }}:checked
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_REVISION }}
+          persist-credentials: false
+      - name: Export the tracked release source
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_REVISION"
+          mkdir "$RUNNER_TEMP/aqua-pm-context"
+          git archive "$SOURCE_REVISION" | tar -x -C "$RUNNER_TEMP/aqua-pm-context"
+      - name: Build the production architecture
+        run: |
+          docker build --platform linux/arm64 --label "org.opencontainers.image.revision=$SOURCE_REVISION" \
+            --file "$RUNNER_TEMP/aqua-pm-context/apps/$COMPONENT/Dockerfile" \
+            --tag "$LOCAL_IMAGE" "$RUNNER_TEMP/aqua-pm-context"
+          test "$(docker image inspect --format '{{.Architecture}}' "$LOCAL_IMAGE")" = arm64
+      - name: Check the exact image
+        shell: bash
+        run: |
+          case "$COMPONENT" in
+            indexer) check=typecheck ;;
+            arbitrageur) check=test ;;
+            *) exit 2 ;;
+          esac
+          docker run --rm --network none --entrypoint pnpm "$LOCAL_IMAGE" \
+            --filter "@aqua-portfolio-manager/$COMPONENT" "$check"
+      - name: Audit the checked image
+        uses: aquasecurity/trivy-action@8f28faec26515256b6d22074d1d2a8986f4cbd87
+        with:
+          version: v0.76.1
+          image-ref: ${{ env.LOCAL_IMAGE }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the exact tested image
+        shell: bash
+        run: |
+          image="ghcr.io/bleu/aqua-portfolio-manager-$COMPONENT"
+          tag="$image:migration-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker tag "$LOCAL_IMAGE" "$tag"
+          docker push "$tag"
+          ref=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" | awk -v target="$image@" 'index($0,target)==1')
+          [[ "$ref" =~ ^ghcr\.io/bleu/aqua-portfolio-manager-(indexer|arbitrageur)@sha256:[a-f0-9]{64}$ ]]
+          printf 'Source: %s\n\nImage: %s\n' "$SOURCE_REVISION" "$ref" >> "$GITHUB_STEP_SUMMARY"
