@@ -30,7 +30,7 @@ importers:
         version: link:../../packages/decoding
       '@hono/node-server':
         specifier: ^2.1.6
-        version: 2.1.6(hono@4.13.18)
+        version: 2.1.13(hono@4.13.18)
       '@kayibal/fynd-client':
         specifier: ^0.107.1
         version: 0.107.1(typescript@5.9.3)(zod@3.25.76)
@@ -1426,8 +1426,8 @@ packages:
     peerDependencies:
       hono: ^4
 
-  '@hono/node-server@2.1.6':
-    resolution: {integrity: sha512-p/KH9MnfNcsm3sR6x4lNgm5j+QN4Et8srKredl9DZfXiyZ1UQ3aQ2YVpFLbqktYN5JI+DB+VZFKM2PqE5hLKjQ==}
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -8384,7 +8384,7 @@ snapshots:
     dependencies:
       hono: 4.13.18
 
-  '@hono/node-server@2.1.6(hono@4.13.18)':
+  '@hono/node-server@2.1.13(hono@4.13.18)':
     dependencies:
       hono: 4.13.18
 
