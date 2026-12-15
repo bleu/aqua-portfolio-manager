@@ -1,0 +1,129 @@
+--- a/package.json
++++ b/package.json
+@@ -17 +17,3 @@
+-      "ponder>vite": "5.4.21"
++      "ponder>vite": "5.4.21",
++      "kysely@0.26.3": "0.28.17",
++      "ws@8": "8.23.0"
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -9,0 +10,2 @@
++  kysely@0.26.3: 0.28.17
++  ws@8: 8.23.0
+@@ -31 +33 @@
+-        version: 0.45.4(@electric-sql/pglite@0.2.13)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.26.3)(pg@8.23.1)(postgres@3.4.8)
++        version: 0.45.4(@electric-sql/pglite@0.2.13)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.28.17)(pg@8.23.1)(postgres@3.4.8)
+@@ -4135 +4137 @@
+-      kysely: '*'
++      kysely: 0.28.17
+@@ -4226 +4228 @@
+-      kysely: '*'
++      kysely: 0.28.17
+@@ -5125 +5127 @@
+-      ws: '*'
++      ws: 8.23.0
+@@ -5208,3 +5210,3 @@
+-  kysely@0.26.3:
+-    resolution: {integrity: sha512-yWSgGi9bY13b/W06DD2OCDDHQmq1kwTGYlQ4wpZkMOJqMGCstVCFIvxCCVG4KfY1/3G0MhDAcZsip/Lw8/vJWw==}
+-    engines: {node: '>=14.0.0'}
++  kysely@0.28.17:
++    resolution: {integrity: sha512-nbD8lB9EB3wNdMhOCdx5Li8DxnLbvKByylRLcJ1h+4SkrowVeECAyZlyiKMThF7xFdRz0jSQ2MoJr+wXux2y0Q==}
++    engines: {node: '>=20.0.0'}
+@@ -7288,26 +7290,2 @@
+-  ws@8.18.3:
+-    resolution: {integrity: sha512-PEIGCY5tSlUt50cqyMXfCzX+oOPqN0vuGqWzbcJ2xvnkzkq46oOpz7dQaTDBdfICb4N14+GARUDw2XV2N4tvzg==}
+-    engines: {node: '>=10.0.0'}
+-    peerDependencies:
+-      bufferutil: ^4.0.1
+-      utf-8-validate: '>=5.0.2'
+-    peerDependenciesMeta:
+-      bufferutil:
+-        optional: true
+-      utf-8-validate:
+-        optional: true
+-
+-  ws@8.21.0:
+-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+-    engines: {node: '>=10.0.0'}
+-    peerDependencies:
+-      bufferutil: ^4.0.1
+-      utf-8-validate: '>=5.0.2'
+-    peerDependenciesMeta:
+-      bufferutil:
+-        optional: true
+-      utf-8-validate:
+-        optional: true
+-
+-  ws@8.22.0:
+-    resolution: {integrity: sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==}
++  ws@8.23.0:
++    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+@@ -9753 +9731 @@
+-      ws: 8.22.0
++      ws: 8.23.0
+@@ -10464 +10442 @@
+-      ws: 8.22.0
++      ws: 8.23.0
+@@ -12157 +12135 @@
+-  drizzle-orm@0.41.0(@electric-sql/pglite@0.2.13)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.26.3)(pg@8.23.1)(postgres@3.4.8):
++  drizzle-orm@0.41.0(@electric-sql/pglite@0.2.13)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.28.17)(pg@8.23.1)(postgres@3.4.8):
+@@ -12162 +12140 @@
+-      kysely: 0.26.3
++      kysely: 0.28.17
+@@ -12166 +12144 @@
+-  drizzle-orm@0.45.4(@electric-sql/pglite@0.2.13)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.26.3)(pg@8.23.1)(postgres@3.4.8):
++  drizzle-orm@0.45.4(@electric-sql/pglite@0.2.13)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.28.17)(pg@8.23.1)(postgres@3.4.8):
+@@ -12171 +12149 @@
+-      kysely: 0.26.3
++      kysely: 0.28.17
+@@ -13279,7 +13257,3 @@
+-  isows@1.0.7(ws@8.18.3):
+-    dependencies:
+-      ws: 8.18.3
+-
+-  isows@1.0.7(ws@8.21.0):
+-    dependencies:
+-      ws: 8.21.0
++  isows@1.0.7(ws@8.23.0):
++    dependencies:
++      ws: 8.23.0
+@@ -13364 +13338 @@
+-  kysely@0.26.3: {}
++  kysely@0.28.17: {}
+@@ -14066 +14040 @@
+-      drizzle-orm: 0.41.0(@electric-sql/pglite@0.2.13)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.26.3)(pg@8.23.1)(postgres@3.4.8)
++      drizzle-orm: 0.41.0(@electric-sql/pglite@0.2.13)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.28.17)(pg@8.23.1)(postgres@3.4.8)
+@@ -14072 +14046 @@
+-      kysely: 0.26.3
++      kysely: 0.28.17
+@@ -14088 +14062 @@
+-      ws: 8.22.0
++      ws: 8.23.0
+@@ -14804 +14778 @@
+-      ws: 8.22.0
++      ws: 8.23.0
+@@ -15308 +15282 @@
+-      isows: 1.0.7(ws@8.18.3)
++      isows: 1.0.7(ws@8.23.0)
+@@ -15310 +15284 @@
+-      ws: 8.18.3
++      ws: 8.23.0
+@@ -15325 +15299 @@
+-      isows: 1.0.7(ws@8.21.0)
++      isows: 1.0.7(ws@8.23.0)
+@@ -15327 +15301 @@
+-      ws: 8.21.0
++      ws: 8.23.0
+@@ -15342 +15316 @@
+-      isows: 1.0.7(ws@8.21.0)
++      isows: 1.0.7(ws@8.23.0)
+@@ -15344 +15318 @@
+-      ws: 8.21.0
++      ws: 8.23.0
+@@ -15685,5 +15659 @@
+-  ws@8.18.3: {}
+-
+-  ws@8.21.0: {}
+-
+-  ws@8.22.0: {}
++  ws@8.23.0: {}
