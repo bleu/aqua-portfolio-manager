@@ -1,0 +1,34 @@
+FROM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS build
+WORKDIR /repo
+RUN npm install --global pnpm@10.13.1
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/arbitrageur ./apps/arbitrageur
+COPY packages/decoding ./packages/decoding
+RUN pnpm --filter @aqua-portfolio-manager/arbitrageur... install --frozen-lockfile \
+ && pnpm --filter @aqua-portfolio-manager/arbitrageur build \
+ && pnpm --filter @aqua-portfolio-manager/arbitrageur test
+
+WORKDIR /runtime
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/arbitrageur/package.json ./apps/arbitrageur/
+COPY packages/decoding/package.json ./packages/decoding/
+RUN pnpm --filter @aqua-portfolio-manager/arbitrageur... install --prod --frozen-lockfile --offline --ignore-scripts \
+ && cp -a /repo/packages/decoding/dist ./packages/decoding/
+
+FROM debian:trixie-slim@sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b
+RUN apt-get update \
+ && apt-get install --no-install-recommends -y ca-certificates libstdc++6 \
+ && apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+WORKDIR /repo/apps/arbitrageur
+COPY --from=build /runtime/node_modules /repo/node_modules
+COPY --from=build /runtime/apps/arbitrageur/node_modules ./node_modules
+COPY --from=build /runtime/packages/decoding /repo/packages/decoding
+COPY --from=build /repo/apps/arbitrageur/dist ./dist
+COPY --from=build /repo/apps/arbitrageur/drizzle ./drizzle
+COPY --from=build /repo/apps/arbitrageur/package.json ./
+COPY migrate.mjs ./
+ENV HOME=/tmp
+USER 1000:1000
+CMD ["sh", "-ec", "node migrate.mjs && exec node dist/main.js"]

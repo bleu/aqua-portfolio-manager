@@ -49,7 +49,10 @@ jobs:
                 git apply --unidiff-zero "$GITHUB_WORKSPACE/apps/indexer/deployment/migration-dependencies.patch"
               )
               ;;
-            arbitrageur) dockerfile="$RUNNER_TEMP/aqua-pm-context/apps/arbitrageur/Dockerfile" ;;
+            arbitrageur)
+              dockerfile="$GITHUB_WORKSPACE/apps/arbitrageur/Dockerfile.migration"
+              cp "$GITHUB_WORKSPACE/apps/arbitrageur/deployment/migrate.mjs" "$RUNNER_TEMP/aqua-pm-context/migrate.mjs"
+              ;;
             *) exit 2 ;;
           esac
           docker build --platform linux/arm64 --label "org.opencontainers.image.revision=$SOURCE_REVISION" \
@@ -64,8 +67,7 @@ jobs:
               docker run --rm --network none "$LOCAL_IMAGE" node node_modules/ponder/dist/esm/bin/ponder.js start --help
               ;;
             arbitrageur)
-              docker run --rm --network none --entrypoint pnpm "$LOCAL_IMAGE" \
-                --filter @aqua-portfolio-manager/arbitrageur test
+              docker run --rm --network none "$LOCAL_IMAGE" sh -ec 'node --check migrate.mjs && node --check dist/main.js'
               ;;
             *) exit 2 ;;
           esac
