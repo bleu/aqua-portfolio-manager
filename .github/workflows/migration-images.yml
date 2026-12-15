@@ -1,67 +1,70 @@
-name: Aqua PM migration images
+name: Aqua PM release images
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/migration-images.yml'
+      - 'apps/indexer/**'
+      - 'apps/arbitrageur/**'
+      - 'scripts/propose-image-release.py'
+      - 'packages/addresses/**'
+      - 'packages/decoding/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
   workflow_dispatch:
     inputs:
       component:
         description: Image to build and audit
         type: choice
-        options: [indexer, arbitrageur]
-        default: indexer
+        options: [all, indexer, arbitrageur]
+        default: all
+      propose:
+        description: Propose a GitOps release for both components
+        type: boolean
+        default: false
 
 permissions: {}
+
+concurrency:
+  group: aqua-pm-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
+    name: Publish ${{ matrix.component }}
+    strategy:
+      fail-fast: false
+      matrix:
+        component: ${{ fromJSON(inputs.component == 'indexer' && '["indexer"]' || inputs.component == 'arbitrageur' && '["arbitrageur"]' || '["indexer","arbitrageur"]') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
     env:
-      SOURCE_REVISION: 07c3d2485e9c6bf372e3940a460e45735c72c1d9
-      COMPONENT: ${{ inputs.component }}
-      LOCAL_IMAGE: aqua-pm-migration-${{ inputs.component }}:checked
+      COMPONENT: ${{ matrix.component }}
+      LOCAL_IMAGE: aqua-pm-${{ matrix.component }}:checked
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.workflow_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.SOURCE_REVISION }}
-          path: release-source
-          persist-credentials: false
-      - name: Export the tracked release source
+      - name: Build the production architecture
         shell: bash
         run: |
-          test "$(git -C release-source rev-parse HEAD)" = "$SOURCE_REVISION"
-          mkdir "$RUNNER_TEMP/aqua-pm-context"
-          git -C release-source archive "$SOURCE_REVISION" | tar -x -C "$RUNNER_TEMP/aqua-pm-context"
-      - name: Build the production architecture
-        run: |
-          case "$COMPONENT" in
-            indexer)
-              dockerfile="$GITHUB_WORKSPACE/apps/indexer/Dockerfile.migration"
-              (
-                cd "$RUNNER_TEMP/aqua-pm-context"
-                git apply --unidiff-zero "$GITHUB_WORKSPACE/apps/indexer/deployment/migration-dependencies.patch"
-              )
-              ;;
-            arbitrageur)
-              dockerfile="$GITHUB_WORKSPACE/apps/arbitrageur/Dockerfile.migration"
-              cp "$GITHUB_WORKSPACE/apps/arbitrageur/deployment/migrate.mjs" "$RUNNER_TEMP/aqua-pm-context/migrate.mjs"
-              (
-                cd "$RUNNER_TEMP/aqua-pm-context"
-                git apply --unidiff-zero "$GITHUB_WORKSPACE/apps/arbitrageur/deployment/migration-dependencies.patch"
-              )
-              ;;
-            *) exit 2 ;;
-          esac
-          docker build --platform linux/arm64 --label "org.opencontainers.image.revision=$SOURCE_REVISION" \
-            --file "$dockerfile" \
-            --tag "$LOCAL_IMAGE" "$RUNNER_TEMP/aqua-pm-context"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          context="$RUNNER_TEMP/aqua-pm-context"
+          mkdir "$context"
+          git archive HEAD | tar -x -C "$context"
+
+          docker build --platform linux/arm64 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --file "apps/$COMPONENT/Dockerfile.migration" \
+            --tag "$LOCAL_IMAGE" "$context"
           test "$(docker image inspect --format '{{.Architecture}}' "$LOCAL_IMAGE")" = arm64
       - name: Check the exact image
         shell: bash
@@ -93,9 +96,54 @@ jobs:
         shell: bash
         run: |
           image="ghcr.io/bleu/aqua-portfolio-manager-$COMPONENT"
-          tag="$image:migration-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tag="$image:git-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           docker tag "$LOCAL_IMAGE" "$tag"
           docker push "$tag"
           ref=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" | awk -v target="$image@" 'index($0,target)==1')
-          [[ "$ref" =~ ^ghcr\.io/bleu/aqua-portfolio-manager-(indexer|arbitrageur)@sha256:[a-f0-9]{64}$ ]]
-          printf 'Source: %s\n\nWorkflow revision: %s\n\nImage: %s\n' "$SOURCE_REVISION" "$GITHUB_SHA" "$ref" >> "$GITHUB_STEP_SUMMARY"
+          digest="${ref#"$image@"}"
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf '%s\n' "$digest" > "$RUNNER_TEMP/$COMPONENT.digest"
+          printf 'Source: %s\n\nImage: %s\n' "$GITHUB_SHA" "$ref" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aqua-pm-${{ matrix.component }}-digest
+          path: ${{ runner.temp }}/${{ matrix.component }}.digest
+          if-no-files-found: error
+          retention-days: 7
+
+  propose:
+    needs: publish
+    if: github.ref == 'refs/heads/main' && vars.AQUA_PM_AUTO_PROMOTION_ENABLED == 'true' && (github.event_name == 'push' || (inputs.component == 'all' && inputs.propose))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: aqua-pm-*-digest
+          path: digests
+          merge-multiple: true
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: infra-app
+        with:
+          app-id: ${{ vars.INFRA_APP_ID }}
+          private-key: ${{ secrets.INFRA_APP_PRIVATE_KEY }}
+          owner: bleu
+          repositories: bleu-infra
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/checkout@v4
+        with:
+          repository: bleu/bleu-infra
+          ref: main
+          path: infra
+          token: ${{ steps.infra-app.outputs.token }}
+      - name: Propose only the audited image digests
+        env:
+          GH_TOKEN: ${{ steps.infra-app.outputs.token }}
+        run: python3 source/scripts/propose-image-release.py infra digests

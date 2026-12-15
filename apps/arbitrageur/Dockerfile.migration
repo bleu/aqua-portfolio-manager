@@ -28,7 +28,7 @@ COPY --from=build /runtime/packages/decoding /repo/packages/decoding
 COPY --from=build /repo/apps/arbitrageur/dist ./dist
 COPY --from=build /repo/apps/arbitrageur/drizzle ./drizzle
 COPY --from=build /repo/apps/arbitrageur/package.json ./
-COPY migrate.mjs ./
+COPY apps/arbitrageur/deployment/migrate.mjs ./
 ENV HOME=/tmp
 USER 1000:1000
 CMD ["sh", "-ec", "node migrate.mjs && exec node dist/main.js"]

@@ -82,6 +82,32 @@ jobs:
       - name: Check ponder.config.ts / .env.example address drift
         run: pnpm --filter @aqua-portfolio-manager/addresses check-config-drift
 
+  check-indexer:
+    name: Indexer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter "@aqua-portfolio-manager/indexer..."
+
+      - name: Generate Ponder types
+        run: pnpm --filter @aqua-portfolio-manager/indexer codegen
+
+      - name: Typecheck
+        run: pnpm --filter @aqua-portfolio-manager/indexer typecheck
+
   check-arbitrageur:
     name: Arbitrageur
     runs-on: ubuntu-latest
