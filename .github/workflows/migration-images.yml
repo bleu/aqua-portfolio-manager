@@ -52,6 +52,10 @@ jobs:
             arbitrageur)
               dockerfile="$GITHUB_WORKSPACE/apps/arbitrageur/Dockerfile.migration"
               cp "$GITHUB_WORKSPACE/apps/arbitrageur/deployment/migrate.mjs" "$RUNNER_TEMP/aqua-pm-context/migrate.mjs"
+              (
+                cd "$RUNNER_TEMP/aqua-pm-context"
+                git apply --unidiff-zero "$GITHUB_WORKSPACE/apps/arbitrageur/deployment/migration-dependencies.patch"
+              )
               ;;
             *) exit 2 ;;
           esac
