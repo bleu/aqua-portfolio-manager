@@ -32,11 +32,18 @@ contract PortfolioManagerFeedRegistry is Ownable2Step {
         uint32 maxStaleness;
     }
 
+    /// @dev Sanity ceiling, not a target: real feed cadences top out around 24h even for the
+    ///      slowest-updating stablecoin feeds, so 7 days leaves generous headroom while still
+    ///      catching a fat-fingered `maxStaleness` (e.g. a missing zero, or a value meant to be
+    ///      read as hours/minutes and registered as seconds) before it lets a stale price through.
+    uint32 private constant MAX_STALENESS_CEILING = 7 days;
+
     /// @dev feedsByIndex[0] stays the zero entry forever -- see this contract's doc comment.
     FeedEntry[] public feedsByIndex;
 
     error PortfolioManagerFeedRegistryZeroAddress();
     error PortfolioManagerFeedRegistryZeroMaxStaleness();
+    error PortfolioManagerFeedRegistryMaxStalenessTooHigh(uint32 maxStaleness);
     error PortfolioManagerFeedRegistryFull();
     /// @dev An out-of-range index must never be confused with index 0's numeraire sentinel --
     ///      both used to resolve to the same `(address(0), 0)`, letting an unregistered,
@@ -55,6 +62,7 @@ contract PortfolioManagerFeedRegistry is Ownable2Step {
     function register(address feed, uint32 maxStaleness) external onlyOwner returns (uint16 index) {
         require(feed != address(0), PortfolioManagerFeedRegistryZeroAddress());
         require(maxStaleness != 0, PortfolioManagerFeedRegistryZeroMaxStaleness());
+        require(maxStaleness <= MAX_STALENESS_CEILING, PortfolioManagerFeedRegistryMaxStalenessTooHigh(maxStaleness));
         require(feedsByIndex.length <= type(uint16).max, PortfolioManagerFeedRegistryFull());
         index = uint16(feedsByIndex.length);
         feedsByIndex.push(FeedEntry({feed: feed, maxStaleness: maxStaleness}));

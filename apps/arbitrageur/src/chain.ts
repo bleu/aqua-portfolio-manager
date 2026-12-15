@@ -108,6 +108,7 @@ export interface FlashArbParams {
   fyndSpender: Address;
   fyndCalldata: Hex;
   deadline: number;
+  minProfit: bigint;
 }
 
 export interface FlashExecuteResult {

@@ -27,6 +27,10 @@ interface IArbitrageur is IUnlockCallback {
         address fyndSpender;
         bytes fyndCalldata;
         uint40 deadline;
+        /// @dev Floor on `tokenIn` profit (gained minus repaid), enforced on-chain so a stale or
+        ///      buggy off-chain profitability check can't submit a transaction that only breaks
+        ///      even or loses money net of gas.
+        uint256 minProfit;
     }
 
     event FlashArbitrageExecuted(
@@ -43,6 +47,7 @@ interface IArbitrageur is IUnlockCallback {
     error ArbitrageurUnauthorizedFlashLoanCallback(address caller);
     error ArbitrageurFyndCallFailed(bytes reason);
     error ArbitrageurInsufficientRepayment(uint256 owed, uint256 actual);
+    error ArbitrageurProfitBelowMinimum(uint256 minProfit, uint256 actualProfit);
     /// @dev `ROUTER`/`POOL_MANAGER` are immutable (constructor-only, never
     ///      correctable) and `sweep`'s `to` would otherwise irrecoverably burn whatever it sweeps.
     error ArbitrageurZeroAddress();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  appendNonceToOrderData,
   appendNonceToProgram,
   buildArgs,
   buildOrder,
@@ -12,6 +13,7 @@ import {
   encodeOrder,
   isReshipOf,
   programByteLength,
+  programSlice,
   type Group,
 } from "./portfolioManagerEncoding";
 
@@ -37,11 +39,20 @@ const GROUPS: Group[] = [
 const FEE_BPS_PM = 10_000_000n;
 const MAX_DEVIATION_BPS_PM = 50_000_000n;
 const MAKER = "0x1111111111111111111111111111111111111111" as const;
+// Not a real deployed router -- these tests only need the hooks' encoded target to round-trip,
+// never to resolve to a working contract. Matches the fixture address used by
+// PortfolioManagerEncodingGoldenVectors.t.sol's test_PrintGoldenVectorWithHooks.
+const ROUTER = "0x3333333333333333333333333333333333333333" as const;
 
 const EXPECTED_ARGS = "0x0223c3460002000500070009000017d7840001000c0003000098968002faf080";
 const EXPECTED_PROGRAM = "0x00200223c3460002000500070009000017d7840001000c0003000098968002faf080";
+/** Golden vectors for buildOrder's real output: all four IMakerHooks callbacks enabled,
+ *  targeted at ROUTER, no hook data -- the format buildOrder() always produces now. */
+const EXPECTED_TRAITS_WITH_HOOKS = 43365494357953575453068813370360334735032231399116403818875408110559212601344n;
+const EXPECTED_DATA_WITH_HOOKS =
+  "0x333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333300200223c3460002000500070009000017d7840001000c0003000098968002faf080";
 const EXPECTED_ORDER_ENCODING =
-  "0x0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000111111111111111111111111111111111111111140000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000002200200223c3460002000500070009000017d7840001000c0003000098968002faf080000000000000000000000000000000000000000000000000000000000000";
+  "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000011111111111111111111111111111111111111115fe000000050003c00280014000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000072333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333300200223c3460002000500070009000017d7840001000c0003000098968002faf0800000000000000000000000000000";
 
 describe("portfolioManagerEncoding", () => {
   it("buildArgs matches PortfolioManagerArgsCodec.build's real output", () => {
@@ -52,17 +63,17 @@ describe("portfolioManagerEncoding", () => {
     expect(buildProgram(GROUPS, FEE_BPS_PM, MAX_DEVIATION_BPS_PM)).toBe(EXPECTED_PROGRAM);
   });
 
-  it("encodeOrder matches abi.encode(MakerTraitsLib.build(...)) for the no-hooks case", () => {
+  it("encodeOrder matches abi.encode(MakerTraitsLib.build(...)) with all four hooks targeting the router", () => {
     const program = buildProgram(GROUPS, FEE_BPS_PM, MAX_DEVIATION_BPS_PM);
-    const order = buildOrder(MAKER, program);
-    expect(order.traits).toBe(1n << 254n);
-    expect(order.data).toBe(program);
+    const order = buildOrder(MAKER, program, ROUTER);
+    expect(order.traits).toBe(EXPECTED_TRAITS_WITH_HOOKS);
+    expect(order.data).toBe(EXPECTED_DATA_WITH_HOOKS);
     expect(encodeOrder(order)).toBe(EXPECTED_ORDER_ENCODING);
   });
 
   it("decodeOrder is the exact reverse of encodeOrder", () => {
     const program = buildProgram(GROUPS, FEE_BPS_PM, MAX_DEVIATION_BPS_PM);
-    const order = buildOrder(MAKER, program);
+    const order = buildOrder(MAKER, program, ROUTER);
     expect(decodeOrder(encodeOrder(order))).toEqual(order);
   });
 
@@ -80,6 +91,18 @@ describe("portfolioManagerEncoding", () => {
     expect(Number.parseInt(nonced.slice(4, 6), 16)).toBe(originalArgsLength + 4);
   });
 
+  it("appendNonceToOrderData leaves the hook-target prefix untouched and only grows the program past it", () => {
+    const program = buildProgram(GROUPS, FEE_BPS_PM, MAX_DEVIATION_BPS_PM);
+    const order = buildOrder(MAKER, program, ROUTER);
+    const newData = appendNonceToOrderData(order.traits, order.data, "0xdeadbeef");
+
+    const prefixHexChars = 80 * 2; // 4 x 20-byte hook targets, all pointed at ROUTER
+    expect(newData.slice(0, 2 + prefixHexChars)).toBe(order.data.slice(0, 2 + prefixHexChars));
+    expect(programSlice(order.traits, newData)).toBe(
+      appendNonceToProgram(programSlice(order.traits, order.data), "0xdeadbeef"),
+    );
+  });
+
   it("decodeGroups is the exact reverse of buildArgs' group-encoding section", () => {
     const args = buildArgs(GROUPS, FEE_BPS_PM, MAX_DEVIATION_BPS_PM);
     const decoded = decodeGroups(args);
@@ -95,7 +118,7 @@ describe("portfolioManagerEncoding", () => {
 
   it("decodeOrderGroups decodes straight from a full encodedOrder blob, matching decodeGroups(buildArgs(...))", () => {
     const program = buildProgram(GROUPS, FEE_BPS_PM, MAX_DEVIATION_BPS_PM);
-    const order = buildOrder(MAKER, program);
+    const order = buildOrder(MAKER, program, ROUTER);
     expect(decodeOrderGroups(encodeOrder(order))).toEqual(decodeGroups(buildArgs(GROUPS, FEE_BPS_PM, MAX_DEVIATION_BPS_PM)));
   });
 
@@ -135,17 +158,17 @@ describe("portfolioManagerEncoding", () => {
 
   describe("isReshipOf", () => {
     const program = buildProgram(GROUPS, FEE_BPS_PM, MAX_DEVIATION_BPS_PM);
-    const original = encodeOrder(buildOrder(MAKER, program));
+    const original = encodeOrder(buildOrder(MAKER, program, ROUTER));
 
     it("recognizes a real reship (parent's program plus a trailing nonce) as a child of its parent", () => {
-      const reshipped = encodeOrder(buildOrder(MAKER, appendNonceToProgram(program, "0xdeadbeef")));
+      const reshipped = encodeOrder(buildOrder(MAKER, appendNonceToProgram(program, "0xdeadbeef"), ROUTER));
       expect(isReshipOf(reshipped, original)).toBe(true);
       expect(isReshipOf(original, reshipped)).toBe(false); // direction matters: parent is never a child of its own reship
     });
 
     it("recognizes a chain of two reships, each one generation apart", () => {
-      const first = encodeOrder(buildOrder(MAKER, appendNonceToProgram(program, "0x01020304")));
-      const second = encodeOrder(buildOrder(MAKER, appendNonceToProgram(appendNonceToProgram(program, "0x01020304"), "0x05060708")));
+      const first = encodeOrder(buildOrder(MAKER, appendNonceToProgram(program, "0x01020304"), ROUTER));
+      const second = encodeOrder(buildOrder(MAKER, appendNonceToProgram(appendNonceToProgram(program, "0x01020304"), "0x05060708"), ROUTER));
       expect(isReshipOf(second, first)).toBe(true);
       expect(isReshipOf(second, original)).toBe(true); // also a descendant of the original, two generations back
     });
@@ -156,12 +179,12 @@ describe("portfolioManagerEncoding", () => {
         FEE_BPS_PM,
         MAX_DEVIATION_BPS_PM,
       );
-      const unrelated = encodeOrder(buildOrder(MAKER, unrelatedProgram));
+      const unrelated = encodeOrder(buildOrder(MAKER, unrelatedProgram, ROUTER));
       expect(isReshipOf(unrelated, original)).toBe(false);
     });
 
     it("rejects a different maker's otherwise-identical strategy", () => {
-      const reshipped = encodeOrder(buildOrder("0x2222222222222222222222222222222222222222", appendNonceToProgram(program, "0xdeadbeef")));
+      const reshipped = encodeOrder(buildOrder("0x2222222222222222222222222222222222222222", appendNonceToProgram(program, "0xdeadbeef"), ROUTER));
       expect(isReshipOf(reshipped, original)).toBe(false);
     });
   });

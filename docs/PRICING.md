@@ -100,10 +100,10 @@ Quotes compute the amounts but skip all three transfers.
 per-pair spot price `SP = (balanceIn/w_in) / (balanceOut/w_out)`, scaled the same way, but
 against different baselines:
 
-- Before a swap, PM caps how far the trade itself can move the traded pair's spot price:
-  `abs(SP_after - SP_before) * PM_BPS / WAD <= maxDeviationBps`, checked after pricing the trade.
-  No single trade -- corrective or worsening -- can move the pair by more than the threshold in
-  one step, regardless of where it started.
+- Before a swap, PM caps how far the trade itself can move the traded pair's spot price,
+  *relative to where it started*: `abs(SP_after - SP_before) * PM_BPS / SP_before <=
+  maxDeviationBps`, checked after pricing the trade. No single trade -- corrective or worsening --
+  can move the pair by more than the threshold in one step, regardless of where it started.
 - During validation, the validator checks every cross-group pair's spot-price deviation from
   parity: `abs(SP - WAD) * PM_BPS / WAD <= maxDeviationBps` for each pair -- the same metric the
   swap check applies to its "before" state, so an attested strategy is guaranteed tradeable in
@@ -111,9 +111,13 @@ against different baselines:
 
 See [ADR-0012](adr/0012-price-deviation-circuit-breaker.md) and
 [ADR-0016](adr/0016-per-trade-deviation-step-cap.md) for the swap-side check's design history.
-The swap-side step cap only ever compares a trade's own before/after `SP`, so it checks
-identically regardless of what unit a pair's two groups use -- no reconciliation needed, since
-both sides of that comparison are computed the same way. The ship-time pairwise check compares
+The swap-side step cap scales its delta by `SP_before`, not by a fixed `WAD` -- that's what makes
+it read the same real tolerance regardless of what unit a pair's two groups use: `SP`'s own
+absolute scale can differ wildly between a pair's two trade directions when the groups don't
+share a numeraire (e.g. ~2000 one way, ~0.0005 the other, for a 2,000:1 pair), but the *relative*
+size of a given move stays the same in both directions. An earlier version scaled by a fixed
+`WAD` instead, which made the cap enforce a different real tolerance per direction. The ship-time
+pairwise check compares
 `SP` against parity (`WAD`), which only means "at target" when the pair's two groups already
 share a unit. When they don't (two groups using different numeraires, per ADR-0017), a registered
 `Bridge` feed converts one side into the other's unit first; a pair whose groups already share a

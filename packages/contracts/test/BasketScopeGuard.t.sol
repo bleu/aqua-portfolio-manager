@@ -67,6 +67,42 @@ contract BasketScopeGuardTest is Test {
         new BasketScopeGuard(address(aqua), address(this), pmStrategyHash, TRUSTED_PM_ROUTER, tokens, basketIds);
     }
 
+    /// @dev A later entry for the same token used to silently overwrite an earlier one, so
+    ///      tokens=[A,B,A]/basketIds=[1,2,2] left A and B in the same basket despite the caller's
+    ///      own input declaring A as basket 1 first.
+    function test_RevertsOnConflictingBasketAssignmentForSameToken() public {
+        address[] memory tokens = new address[](3);
+        tokens[0] = tokenA;
+        tokens[1] = tokenB;
+        tokens[2] = tokenA;
+
+        uint256[] memory basketIds = new uint256[](3);
+        basketIds[0] = 1;
+        basketIds[1] = 2;
+        basketIds[2] = 2;
+
+        vm.expectRevert(abi.encodeWithSelector(IBasketScopeGuard.ConflictingBasketAssignment.selector, tokenA, 1, 2));
+        new BasketScopeGuard(address(aqua), address(this), pmStrategyHash, TRUSTED_PM_ROUTER, tokens, basketIds);
+    }
+
+    /// @dev A repeated entry for the same token at the SAME basket id is redundant, not
+    ///      conflicting -- it must not revert.
+    function test_AllowsRedundantEntryForSameTokenAtSameBasket() public {
+        address[] memory tokens = new address[](3);
+        tokens[0] = tokenA;
+        tokens[1] = tokenB;
+        tokens[2] = tokenA;
+
+        uint256[] memory basketIds = new uint256[](3);
+        basketIds[0] = 1;
+        basketIds[1] = 2;
+        basketIds[2] = 1;
+
+        BasketScopeGuard redundant =
+            new BasketScopeGuard(address(aqua), address(this), pmStrategyHash, TRUSTED_PM_ROUTER, tokens, basketIds);
+        assertEq(redundant.basketOf(tokenA), 1);
+    }
+
     // ---------------------------------------------------------------------
     // Unit tests against the Guard's own check logic (checkTransaction)
     // ---------------------------------------------------------------------
@@ -297,6 +333,25 @@ contract BasketScopeGuardTest is Test {
         guard.checkModuleTransaction(
             address(aqua), 0, _shipCalldata("some other strategy", tokens), Enum.Operation.Call, address(0)
         );
+    }
+
+    // ---------------------------------------------------------------------
+    // requireBoundToCaller (pre-install self-check)
+    // ---------------------------------------------------------------------
+
+    /// @dev The real Safe this Guard is bound to must pass -- this is the call the setup guide
+    ///      now bundles immediately before `Safe.setGuard(address(this))`.
+    function test_RequireBoundToCallerSucceedsForItsOwnConfiguredSafe() public view {
+        guard.requireBoundToCaller();
+    }
+
+    /// @dev Any other caller -- including another Safe this Guard was mistakenly deployed for --
+    ///      must revert, so bundling this call before `setGuard` in the same atomic batch stops a
+    ///      mismatched Guard from ever actually being installed.
+    function test_RequireBoundToCallerRevertsForAnyOtherCaller() public {
+        vm.prank(address(0xBADBAD));
+        vm.expectRevert(abi.encodeWithSelector(IBasketScopeGuard.UnauthorizedCaller.selector, address(0xBADBAD)));
+        guard.requireBoundToCaller();
     }
 
     // ---------------------------------------------------------------------

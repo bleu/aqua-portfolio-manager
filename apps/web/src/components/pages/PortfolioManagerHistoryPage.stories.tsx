@@ -20,6 +20,8 @@ const safeAddress = "0x71A4D045E3dD40321B5a35E03eD9fC5A8e9F2C3B";
 // text elsewhere) isn't actually EIP-55 checksum-valid -- only surfaced here because this story is
 // the first to really ABI-encode it via encodeOrder/buildOrder, which viem validates strictly.
 const maker = getAddress(safeAddress.toLowerCase());
+// Not the real deployed router -- this story only needs *an* address to encode, never a working one.
+const fakeRouter = getAddress("0x1111111111111111111111111111111111111111");
 
 const tokensBySymbol: Record<string, { symbol: string; address: string }> = { USDC, USDT, DAI, WETH, WBTC };
 function symbolForToken(address: string): string {
@@ -38,7 +40,7 @@ function fakeEncodedOrder(feeBps: bigint, maxDeviationBps: bigint) {
     feeBps,
     maxDeviationBps,
   );
-  return encodeOrder(buildOrder(maker, program));
+  return encodeOrder(buildOrder(maker, program, fakeRouter));
 }
 
 const activeEntry: StrategyHistoryEntry = {

@@ -1,0 +1,1 @@
+ALTER TABLE "candidates" ADD COLUMN "min_profit" bigint NOT NULL;

@@ -271,8 +271,10 @@ contract PortfolioManagerOpcodesTest is Test {
             })
         );
 
-        // Fund enough input to cover both LP and DAO fees for exact-out.
-        tokenA.mint(address(taker), amountOut * 3);
+        // Fund enough input to cover both LP and DAO fees for exact-out, plus a small buffer for
+        // the dust-safe fee floor (up to 1 extra wei per positive-rate role -- see
+        // PortfolioManagerSwap._dustSafeShare), which a tiny amountOut can otherwise exceed.
+        tokenA.mint(address(taker), amountOut * 3 + 10);
         return taker.swap(order, address(tokenA), address(tokenB), amountOut, takerData);
     }
 
@@ -554,6 +556,36 @@ contract PortfolioManagerOpcodesTest is Test {
             100 * 100,
             "rounding native input down must not decrease the settled invariant"
         );
+    }
+
+    /// @dev At the minimum LP fee (0.5%), a clean exact-out fill below ~1,200 raw input-token
+    ///      units used to floor every role's cut to zero independently, despite both the protocol
+    ///      and revenue-share roles having a positive rate.
+    function test_DustSafeShareEnsuresSmallExactOutFillStillPaysPositiveRateRoles() public {
+        ISwapVM.Order memory order = _buildOrder(LOW_TIER_FEE_BPS);
+        _shipOrder(order, INITIAL_BALANCE);
+        tokenA.mint(address(taker), 1_000_000); // headroom beyond _swapExactOut's own small top-up
+
+        (, uint256 amountOut) = _swapExactOut(order, 100);
+
+        assertEq(amountOut, 100);
+        assertGe(tokenA.balanceOf(router.protocolTreasury()), 1, "protocol must receive at least 1 wei");
+        assertGe(tokenA.balanceOf(router.revenueShareTreasury()), 1, "revenue share must receive at least 1 wei");
+        assertGe(tokenA.balanceOf(router.operatorTreasury()), 1, "operator must receive at least 1 wei");
+    }
+
+    /// @dev _dustSafeShare's per-role floor isn't bounded by fullAmountIn: with 3 positive-rate
+    ///      roles each forced to at least 1 wei, a fullAmountIn too small to cover all three must
+    ///      revert outright, not underflow netAmountIn or silently settle for a degenerate trade.
+    function test_ExactInRevertsWhenAmountTooSmallForTheMandatoryFeeFloor() public {
+        ISwapVM.Order memory order = _buildOrder(LOW_TIER_FEE_BPS);
+        _shipOrder(order, INITIAL_BALANCE);
+        tokenA.mint(address(taker), 4); // fund the taker before arming expectRevert
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IPortfolioManagerSwap.PortfolioManagerSwapAmountTooSmallForFeeFloor.selector, 2, 3)
+        );
+        taker.swap(order, address(tokenA), address(tokenB), 2, _exactInTakerData());
     }
 
     function test_ProtocolFeeSkipsWhenMakerUnderfundedExactOut() public {

@@ -62,4 +62,13 @@ interface IPortfolioManagerStrategyValidator {
     /// @notice Whether `attestBuildParameters` has ever succeeded for this `strategyHash`
     ///         (`keccak256(abi.encode(order))` for Aqua-native orders).
     function buildParamsAttested(bytes32 strategyHash) external view returns (bool);
+
+    /// @notice The token registry this validator resolves compact token indices through.
+    /// @dev Exists so `PortfolioManagerSwap` can assert at construction time that it was wired to
+    ///      the same registry instance as its validator -- see that constructor's own check.
+    function tokenRegistry() external view returns (address);
+
+    /// @notice The feed registry this validator resolves compact feed indices through.
+    /// @dev Same reasoning as `tokenRegistry` above.
+    function feedRegistry() external view returns (address);
 }

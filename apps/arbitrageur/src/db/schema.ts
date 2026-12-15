@@ -80,6 +80,9 @@ export const candidates = pgTable("candidates", {
   fyndSpender: text("fynd_spender").notNull(),
   fyndCalldata: text("fynd_calldata").notNull(),
   minCurveAmountOut: bigint("min_curve_amount_out", { mode: "bigint" }).notNull(),
+  // Same floor as profitHeadroom above; also enforced on-chain so Arbitrageur.sol doesn't rely
+  // solely on this off-chain check.
+  minProfit: bigint("min_profit", { mode: "bigint" }).notNull(),
   deadline: bigint("deadline", { mode: "bigint" }).notNull(), // unix seconds
   stateVersion: text("state_version").notNull(),
   // Carried from the evaluate-strategy job that produced this Candidate, so a simulation or

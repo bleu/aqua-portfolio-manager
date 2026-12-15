@@ -7,13 +7,25 @@ import {Test} from "forge-std/Test.sol";
 import {PortfolioManagerRouter} from "../src/PortfolioManagerRouter.sol";
 import {IPortfolioManagerSwap} from "../src/interfaces/IPortfolioManagerSwap.sol";
 
+/// @dev Minimal validator mock exposing the two registry getters the Router's constructor now
+///      checks (see PortfolioManagerSwapRegistryMismatch); a placeholder address no longer works.
+contract MockStrategyValidator {
+    address public tokenRegistry;
+    address public feedRegistry;
+
+    constructor(address tokenRegistry_, address feedRegistry_) {
+        tokenRegistry = tokenRegistry_;
+        feedRegistry = feedRegistry_;
+    }
+}
+
 /// @notice Constructor wiring isn't exercised by any opcode-dispatch test elsewhere. `weth`
 /// isn't asserted: `OnlyWethReceiver` stores it in a private immutable with no accessor.
 contract PortfolioManagerRouterTest is Test {
     address internal aqua = address(0xA11CE00000000000000000000000000000000A);
     address internal weth = address(0xB0B0000000000000000000000000000000000B);
     address internal owner = address(0xC0FFEE0000000000000000000000000000000C);
-    address internal strategyValidator = address(0xFAC70000000000000000000000000000000000);
+    address internal strategyValidator;
     address internal sequencerUptimeFeed = address(0x5EC000000000000000000000000000000000AD);
     address internal tokenRegistry = address(0x7071E000000000000000000000000000000000);
     address internal feedRegistry = address(0xFEEDBEEF00000000000000000000000000000);
@@ -26,6 +38,10 @@ contract PortfolioManagerRouterTest is Test {
     address internal revenueShareTreasury = address(0xDA20000000000000000000000000000000000);
     uint32 internal revenueShareRateBps = 16_666_667;
     address internal protocolAdmin = address(0x7123000000000000000000000000000000000);
+
+    function setUp() public {
+        strategyValidator = address(new MockStrategyValidator(tokenRegistry, feedRegistry));
+    }
 
     /// @dev Indexed to match IPortfolioManagerSwap.FeeRole: Protocol, RevenueShare, Operator.
     function _initialFees() internal view returns (IPortfolioManagerSwap.FeeSlice[3] memory fees) {
@@ -53,6 +69,26 @@ contract PortfolioManagerRouterTest is Test {
             revenueShareAdmin,
             _initialFees()
         );
+    }
+
+    /// @dev The validator and the Router each took a token/feed registry address independently,
+    ///      with nothing checking they were the same instance -- a deploy that wired them to
+    ///      different registries would let an attestation resolve a compact index through one
+    ///      mapping while pricing resolved it through another.
+    function test_ConstructorRevertsWhenValidatorsTokenRegistryDiffersFromRouters() public {
+        address wrongTokenRegistry = address(0x7071BAD0000000000000000000000000000000);
+        strategyValidator = address(new MockStrategyValidator(wrongTokenRegistry, feedRegistry));
+
+        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapRegistryMismatch.selector);
+        _deploy();
+    }
+
+    function test_ConstructorRevertsWhenValidatorsFeedRegistryDiffersFromRouters() public {
+        address wrongFeedRegistry = address(0xfEeDbaD0FEEDBAd0fEEdBaD0FEeDBAD0fEedBad0);
+        strategyValidator = address(new MockStrategyValidator(tokenRegistry, wrongFeedRegistry));
+
+        vm.expectRevert(IPortfolioManagerSwap.PortfolioManagerSwapRegistryMismatch.selector);
+        _deploy();
     }
 
     function test_ConstructorWiresAquaAndOwnerCorrectly() public {
