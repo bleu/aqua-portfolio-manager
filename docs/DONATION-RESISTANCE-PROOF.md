@@ -77,5 +77,10 @@ An exponential moving average (EMA) or time-weighted average (TWAP) would use pa
 That would require a separate proof.
 Taker profitability and correction frequency do not enter this per-trade proof.
 
+PM prices from current reserves directly; it never smooths or averages a reading.
+A bound on how far a donation can move a *smoothed* reading before self-correction is therefore
+not applicable to the shipped design -- there is no smoothed reading for a donation to move.
+See [ADR-0006](adr/0006-exposure-smoothing.md) for why smoothing was tested and rejected.
+
 [Pricing tests](../packages/contracts/test/PortfolioManagerPricing.t.sol) check fixed-point behavior, including independent integer invariants for selected weight ratios.
 Approximate tests with tolerances provide additional coverage, not a proof for every input.
