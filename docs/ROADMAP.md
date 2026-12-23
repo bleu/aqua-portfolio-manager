@@ -29,10 +29,9 @@ a strategy built on Aqua.
 - **"Implementation frozen" (M3) has a tag/release marker:**
   [`m3-frozen-build`](https://github.com/bleu/aqua-portfolio-manager/releases/tag/m3-frozen-build),
   the same build M4's own deliverable text calls "the frozen Milestone 3 build."
-- **UI wireframes** (as a distinct artifact from the implemented UI) are not committed to this repository.
-  The one candidate file on a development machine, `Portfolio Manager - Lo-fi (1).zip`, is untracked and
-  contains an unrelated SVG graphic, not wireframes. If wireframes exist, they are in Figma and have not yet
-  been exported here.
+- **UI wireframes** (as a distinct artifact from the implemented UI) are committed at
+  [docs/design/wireframes/](design/wireframes/) -- the original Figma lo-fi screens, exported as PNGs, one
+  per step of the same flow the implemented wizard follows.
 - **Rate-provider mapping**, named in M2's success criteria alongside oracle mapping, is not implemented and
   does not appear necessary for this strategy's current token set (USDC, USDT, WETH, cbBTC — all directly
   oracle-priced, none wrapped/rebasing). Nothing in the oracle-registry architecture would need to change to
