@@ -38,7 +38,7 @@ flowchart LR
 | Indexer | Tracks strategies across all Aqua apps. See its [README](../apps/indexer/README.md). |
 
 Contract sources are in [packages/contracts/src](../packages/contracts/src/).
-The LP app and monitoring dashboard remain part of the planned grant scope.
+The LP app and monitoring dashboard are implemented in [apps/web](../apps/web/src/components/pages/); see "UI flow" below.
 
 ## Balances and configuration
 
@@ -69,6 +69,50 @@ See [ADR-0002](adr/0002-dedicated-maker-wallet-as-portfolio-scope.md) and [ADR-0
 
 The Safe must approve Aqua to transfer each declared token.
 See [wallet setup](guides/fresh-wallet-setup.md) and [pricing](PRICING.md) for the procedure and formulas.
+
+```mermaid
+sequenceDiagram
+    participant Taker
+    participant SwapVM
+    participant PM as PM instruction
+    participant Validator
+    participant Feeds as Chainlink feeds
+    participant Safe
+    participant Aqua
+
+    Taker->>SwapVM: quote / swap
+    SwapVM->>PM: run instruction
+    PM->>Validator: require passed attestation
+    PM->>PM: resolve traded groups, require different groups
+    PM->>Safe: balanceOf (both groups)
+    PM->>Feeds: latestRoundData (both groups)
+    PM->>PM: price limit check (if enabled)
+    PM->>PM: compute quote, convert to native units
+    PM->>PM: check output token availability
+    PM->>Safe: attempt DAO fee transfer (skipped on quote)
+    SwapVM->>Aqua: pull(taker) / push(Safe)
+    Aqua->>Safe: settle tokens
+```
+
+## UI flow
+
+The LP wizard in [apps/web](../apps/web/src/components/pages/) implements the deliverable's "declaring a
+managed universe, setting group targets and monitoring the position" flow end to end:
+
+```mermaid
+flowchart TD
+    A[ConnectSafePage] --> B[CreateBasketsPage]
+    B --> C[SetTargetAllocationPage]
+    C --> D[SetStrategyParametersPage]
+    D --> E[ReviewPortfolioManagerPage]
+    E --> F[WaitingForSafeSignaturesPage]
+    F --> G[PortfolioManagerActivatedPage]
+    G --> H[ActivePortfolioManagerDashboardPage]
+    G --> I[PortfolioManagerHistoryPage]
+```
+
+This is the implemented app, not a wireframe. Lo-fi wireframes, if they exist, are not yet exported into
+this repository -- see [ROADMAP.md](ROADMAP.md).
 
 ## Security boundaries
 

@@ -26,3 +26,6 @@ Include protocol fees in the comparison.
 - Revenue projections must derive from managed capital and expected corrective volume rather than an unsupported volume assumption.
 
 The simulation's 2 bps fee is a model input. Production LP and DAO fees are defined in [pricing](../PRICING.md).
+
+[Notebook 04](../../simulation/notebooks/04_parameter_frontier_sweep.ipynb) reports both measurements
+together across flow intensity and candidate curve parameters, per the Decision above.

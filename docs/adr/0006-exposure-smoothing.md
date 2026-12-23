@@ -26,6 +26,10 @@ The original parameter-comparison notebook was deleted. The retained charts are 
 - [Mechanism versus baselines](assets/0006-mechanism-vs-baselines.png).
 - [Tolerance and cooldown sweep](assets/0006-tolerance-cooldown-sweep.png).
 
+[04_parameter_frontier_sweep](../../simulation/notebooks/04_parameter_frontier_sweep.ipynb) replaces this with a
+reproducible sweep on the current (no-smoothing) design: tracking error and cost across three flow-intensity
+levels and a 3x3 grid of curve fee and target weight. [Frontier plot](assets/0006-v2-frontier-sweep.png).
+
 ## Consequences
 
 - The simulation defaults to a 2 bps fee and a $0.10 gas cost. These are model inputs, not fixed production parameters.

@@ -15,6 +15,7 @@ Transaction costs (gas) are assumptions, not measurements of the deployed contra
 | [01_pm_alone](notebooks/01_pm_alone.ipynb) | How closely does PM track targets without competing strategies? |
 | [02_basket_with_without_pm](notebooks/02_basket_with_without_pm.ipynb) | How does PM affect value when prices return toward an average or WETH keeps rising? |
 | [03_cross_basket_no_pm](notebooks/03_cross_basket_no_pm.ipynb) | How does PM compare with strategies allowed to trade any token pair across groups? |
+| [04_parameter_frontier_sweep](notebooks/04_parameter_frontier_sweep.ipynb) | How do tracking error and cost trade off across flow intensity, curve fee, and target weight? |
 
 Each notebook contains its parameters, assertions, and results.
 Guard enforcement is tested in the [contracts package](../packages/contracts/README.md).
