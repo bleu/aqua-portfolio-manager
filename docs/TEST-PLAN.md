@@ -23,7 +23,7 @@ each one. See [packages/contracts/README.md](../packages/contracts/README.md) fo
 | Program/args encoding, including the gated program builder | `PortfolioManagerArgsCodec.t.sol`, `PortfolioManagerProgramBuilder.t.sol`, `GatedPortfolioManagerProgramBuilder.t.sol`, `PortfolioManagerEncodingGoldenVectors.t.sol`, `PortfolioManagerOpcodesLayoutGuard.t.sol` |
 | Fixed-point math primitives | `FixedPointMath.t.sol` |
 
-Current result: `forge test` passes this entire suite (392 tests, 0 failures, as of this revision).
+Current result: `forge test` passes this entire suite (392 tests, 0 failures).
 No numeric line/branch coverage percentage is available — `forge coverage` does not compile against
 this codebase (`PortfolioManagerRouter`'s constructor is too large for coverage's required
 no-optimizer / `--ir-minimum` build modes, a known Foundry limitation). Pass/fail across the scenario

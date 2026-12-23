@@ -73,14 +73,11 @@ Group membership alone therefore does not establish the invariant assumption for
 Direct withdrawals and changing oracle valuations also fall outside this derivation.
 
 The proof requires current reserves.
-An exponential moving average (EMA) or time-weighted average (TWAP) would use past balances in pricing.
-That would require a separate proof.
-Taker profitability and correction frequency do not enter this per-trade proof.
-
-PM prices from current reserves directly; it never smooths or averages a reading.
-A bound on how far a donation can move a *smoothed* reading before self-correction is therefore
-not applicable to the shipped design -- there is no smoothed reading for a donation to move.
+An exponential moving average (EMA) or time-weighted average (TWAP) would use past balances in pricing,
+and would require a separate proof -- including any bound on how far a donation could move such a reading
+before self-correction, which has no counterpart here since PM never smooths or averages a reading.
 See [ADR-0006](adr/0006-exposure-smoothing.md) for why smoothing was tested and rejected.
+Taker profitability and correction frequency do not enter this per-trade proof.
 
 [Pricing tests](../packages/contracts/test/PortfolioManagerPricing.t.sol) check fixed-point behavior, including independent integer invariants for selected weight ratios.
 Approximate tests with tolerances provide additional coverage, not a proof for every input.

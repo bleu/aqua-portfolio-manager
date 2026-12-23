@@ -9,7 +9,7 @@ forge test --gas-report
 
 ## Swap gas cost
 
-Every `swap()` call the test suite exercises, across all 392 tests (`lib/swap-vm/test/mocks/MockTaker.sol:MockTaker.swap`), as of this revision:
+Every `swap()` call the test suite exercises, across all 392 tests (`lib/swap-vm/test/mocks/MockTaker.sol:MockTaker.swap`):
 
 | Min | Avg | Median | Max | Calls |
 |---|---|---|---|---|
