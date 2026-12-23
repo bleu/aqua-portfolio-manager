@@ -111,8 +111,8 @@ flowchart TD
     G --> I[PortfolioManagerHistoryPage]
 ```
 
-This is the implemented app, not a wireframe. Lo-fi wireframes, if they exist, are not yet exported into
-this repository -- see [ROADMAP.md](ROADMAP.md).
+This is the implemented app. The original lo-fi wireframes for this same flow are exported in
+[docs/design/wireframes/](design/wireframes/), one PNG per screen, numbered in flow order.
 
 ## Security boundaries
 
