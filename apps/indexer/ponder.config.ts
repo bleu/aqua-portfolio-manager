@@ -57,6 +57,10 @@ export default createConfig({
       // high-volume enough to need one for that reason). Local testing over a short block range
       // is fine on a free/public RPC.
       rpc: process.env.BASE_RPC_URL!,
+      // Without `ws`, Ponder can't open a real eth_subscribe push and polls
+      // eth_getBlockByNumber("latest") every second regardless of chain activity. BASE_RPC_URL is
+      // already wss://, so this just lets Ponder use the subscription it already supports.
+      ws: process.env.BASE_RPC_URL!,
     },
   },
   contracts: {
